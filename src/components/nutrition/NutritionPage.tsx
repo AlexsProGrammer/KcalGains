@@ -19,6 +19,8 @@ import { useProfile } from '@/hooks/useProfile'
 import { useT } from '@/i18n'
 import { addFavoriteMeal, readFavoriteMeals, removeFavoriteMeal } from '@/services/favoritesService'
 import type { Meal } from '@/types'
+import { useToday } from '@/hooks/useToday'
+import { toDateKey } from '@/utils/dates'
 
 function FavoritesTab() {
   const { t } = useT()
@@ -32,7 +34,7 @@ function FavoritesTab() {
   function addToLog(favoriteMeal: (typeof favorites)[number]) {
     const savedMeal: Meal = {
       id: crypto.randomUUID(),
-      date: new Date().toISOString().slice(0, 10),
+      date: toDateKey(),
       mealType: favoriteMeal.mealType,
       items: favoriteMeal.items,
       totalCalories: favoriteMeal.totalCalories,
@@ -88,7 +90,7 @@ export function NutritionPage() {
   const { t } = useT()
   const [searchParams, setSearchParams] = useSearchParams()
   const tab = searchParams.get('tab') ?? 'log'
-  const today = new Date().toISOString().slice(0, 10)
+  const today = useToday()
   const { targets } = useDynamicTargets(today)
   const { profile } = useProfile()
   const [successMessage, setSuccessMessage] = useState<string | null>(null)

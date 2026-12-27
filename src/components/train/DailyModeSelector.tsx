@@ -7,8 +7,9 @@ import { db } from '@/db'
 import { useSettings } from '@/hooks/useSettings'
 import { useT } from '@/i18n'
 import { type TrainingDayContext } from '@/types'
+import { useToday } from '@/hooks/useToday'
+import { toDateKey } from '@/utils/dates'
 
-const TODAY = new Date().toISOString().slice(0, 10)
 type QuickMode = Extract<TrainingDayContext['sportType'], 'strength' | 'mma' | 'cardio' | 'rest'>
 
 const defaultBuiltinModes = [
@@ -28,9 +29,9 @@ function builtinLabel(t: ReturnType<typeof useT>['t'], key: string): string {
   return map[key] ?? key
 }
 
-const defaultContext = (mode: string): TrainingDayContext => ({
-  id: `training-context-${TODAY}`,
-  date: TODAY,
+const defaultContext = (mode: string, date: string): TrainingDayContext => ({
+  id: `training-context-${date}`,
+  date,
   sportType: mode,
   intensity: mode === 'rest' ? 'low' : 'moderate',
   durationMinutes: mode === 'rest' ? 0 : 60,
@@ -41,7 +42,8 @@ const defaultContext = (mode: string): TrainingDayContext => ({
 export function DailyModeSelector() {
   const { t } = useT()
   const { settings } = useSettings()
-  const existing = useLiveQuery(() => db.trainingContext.where('date').equals(TODAY).first(), [TODAY])
+  const today = useToday()
+  const existing = useLiveQuery(() => db.trainingContext.where('date').equals(today).first(), [today])
   const [selected, setSelected] = useState<string>('rest')
 
   const modes = useMemo(() => {
@@ -54,12 +56,12 @@ export function DailyModeSelector() {
     setSelected(sportType)
   }, [existing])
 
-  const current = useMemo(() => existing ?? defaultContext(selected), [existing, selected])
+  const current = useMemo(() => existing ?? defaultContext(selected, today), [existing, selected, today])
 
   async function applyMode(mode: string) {
     const preset = settings.trainingModes.find((entry) => entry.sportType === mode)
     const next: TrainingDayContext = {
-      ...defaultContext(mode),
+      ...defaultContext(mode, toDateKey()),
       customMode: preset,
     }
     await db.trainingContext.put(next)

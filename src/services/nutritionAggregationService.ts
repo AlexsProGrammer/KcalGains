@@ -1,5 +1,6 @@
 import type { Meal, DailyLog } from '@/types'
 import { createEmptyMicronutrientTotals, mergeMicronutrientTotals, type MicronutrientTotals } from '@/services/micronutrientTargetService'
+import { addDays, toDateKey } from '@/utils/dates'
 
 export type DailyNutrition = {
   date: string
@@ -59,12 +60,8 @@ export function generateNutritionTrend(
   endDate: string,
 ): DailyNutrition[] {
   const dates: string[] = []
-  const current = new Date(startDate)
-  const end = new Date(endDate)
-
-  while (current <= end) {
-    dates.push(current.toISOString().slice(0, 10))
-    current.setDate(current.getDate() + 1)
+  for (let date = startDate; date <= endDate; date = addDays(date, 1)) {
+    dates.push(date)
   }
 
   const logsMap = new Map(dailyLogs.map((log) => [log.date, log]))
@@ -76,14 +73,7 @@ export function generateNutritionTrend(
  * Calculate the last N days of nutrition trend (defaults to 30).
  */
 export function getRecentNutritionTrend(meals: Meal[], dailyLogs: DailyLog[], days = 30): DailyNutrition[] {
-  const today = new Date()
-  const startDate = new Date(today)
-  startDate.setDate(today.getDate() - days + 1)
+  const today = toDateKey()
 
-  return generateNutritionTrend(
-    meals,
-    dailyLogs,
-    startDate.toISOString().slice(0, 10),
-    today.toISOString().slice(0, 10),
-  )
+  return generateNutritionTrend(meals, dailyLogs, addDays(today, 1 - days), today)
 }

@@ -9,9 +9,10 @@ import { db } from '@/db'
 import { useProfile } from '@/hooks/useProfile'
 import { useSettings } from '@/hooks/useSettings'
 import { GOAL_DEFAULT_RATES } from '@/schemas/profile.schema'
-import { TrainingPlanSchema } from '@/schemas/trainingPlan.schema'
+import { TRAINING_PLAN_DAY_KEYS, TrainingPlanSchema } from '@/schemas/trainingPlan.schema'
 import { ACCENT_OPTIONS } from '@/theme/accents'
 import type { AccentName, ActivityLevel, AllergenTag, BiologicalSex, DietaryPattern, FitnessGoal, SweatType, TrainingPlan } from '@/types'
+import { addDays, getWeekStart, toDateKey } from '@/utils/dates'
 
 const ACTIVITY_OPTIONS: { value: ActivityLevel; label: string }[] = [
   { value: 'sedentary', label: 'Sedentary (desk job)' },
@@ -131,13 +132,7 @@ export function OnboardingPage({ modalMode = false }: { modalMode?: boolean }) {
   }
 
   async function createStarterTrainingPlan(): Promise<TrainingPlan> {
-    const now = new Date()
-    const monday = new Date(now)
-    const dayOffset = (monday.getDay() + 6) % 7
-    monday.setDate(monday.getDate() - dayOffset)
-    monday.setHours(0, 0, 0, 0)
-
-    const weekStart = monday.toISOString().slice(0, 10)
+    const weekStart = getWeekStart(toDateKey())
     const plan = TrainingPlanSchema.parse({
       id: crypto.randomUUID(),
       title: goal === 'lose-fat' ? 'Starter fat-loss plan' : goal === 'gain-muscle' ? 'Starter muscle plan' : 'Starter balanced plan',
@@ -158,11 +153,10 @@ export function OnboardingPage({ modalMode = false }: { modalMode?: boolean }) {
     await db.trainingPlans.put(plan)
 
     for (const day of plan.days) {
-      const date = new Date(monday)
-      date.setDate(monday.getDate() + ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'].indexOf(day.dayKey))
+      const date = addDays(weekStart, TRAINING_PLAN_DAY_KEYS.indexOf(day.dayKey))
       await db.trainingContext.put({
-        id: `training-context-${date.toISOString().slice(0, 10)}`,
-        date: date.toISOString().slice(0, 10),
+        id: `training-context-${date}`,
+        date,
         sportType: day.trainingMode,
         intensity: day.trainingMode === 'rest' ? 'low' : 'moderate',
         durationMinutes: day.trainingMode === 'rest' ? 0 : 60,

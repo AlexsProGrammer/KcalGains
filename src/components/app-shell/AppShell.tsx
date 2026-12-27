@@ -15,6 +15,7 @@ import { useSettings } from '@/hooks/useSettings'
 import { useStoragePersistence } from '@/hooks/useStoragePersistence'
 import { useT } from '@/i18n'
 import { db } from '@/db'
+import { useToday } from '@/hooks/useToday'
 
 const ONBOARDING_STATE_KEY = 'kcalgains.onboardingState'
 
@@ -42,7 +43,7 @@ export function AppShell() {
   const { isPersisted } = useStoragePersistence()
   const { t } = useT()
   const reduceMotion = useReducedMotion()
-  const today = new Date().toISOString().slice(0, 10)
+  const today = useToday()
   const todayTrainingContext = useLiveQuery(() => db.trainingContext.where('date').equals(today).first(), [today], null)
   const trainingModeLabel = useMemo(() => {
     const sportType = todayTrainingContext?.sportType ?? 'rest'

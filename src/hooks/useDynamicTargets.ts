@@ -3,13 +3,9 @@ import { db } from '@/db'
 import { DEFAULT_APP_SETTINGS } from '@/schemas/settings.schema'
 import { resolveDailyTargets } from '@/services/targetResolverService'
 import type { DynamicMacroTargets } from '@/services/dynamicTargetService'
+import { useToday } from '@/hooks/useToday'
 
 const fallbackSettings = DEFAULT_APP_SETTINGS
-
-function toDateKey(value?: string) {
-  if (value && /^\d{4}-\d{2}-\d{2}$/.test(value)) return value
-  return new Date().toISOString().slice(0, 10)
-}
 
 export function useDynamicTargets(dateOverride?: string): DynamicMacroTargets & {
   targets: DynamicMacroTargets
@@ -17,7 +13,8 @@ export function useDynamicTargets(dateOverride?: string): DynamicMacroTargets & 
   source: 'goal' | 'manual'
   reason?: string
 } {
-  const dateKey = toDateKey(dateOverride)
+  const today = useToday()
+  const dateKey = dateOverride && /^\d{4}-\d{2}-\d{2}$/.test(dateOverride) ? dateOverride : today
 
   const state = useLiveQuery(async () => {
     const profile = await db.profile.toCollection().first()

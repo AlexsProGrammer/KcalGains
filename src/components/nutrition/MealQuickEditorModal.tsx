@@ -7,6 +7,7 @@ import { MealSchema } from '@/schemas/meal.schema'
 import { MICRONUTRIENT_KEYS, createEmptyMicronutrientTotals, mergeMicronutrientTotals } from '@/services/micronutrientTargetService'
 import { normalizeFoodMicros } from '@/schemas/food.schema'
 import type { Food, Meal, MealItem } from '@/types'
+import { toDateKey } from '@/utils/dates'
 
 type DraftItem = {
   foodId: string
@@ -37,7 +38,7 @@ function createEmptyItem(): DraftItem {
 }
 
 function createDraftFromMeal(meal?: Meal | null, fallbackDate?: string) {
-  const sourceDate = meal?.date ?? fallbackDate ?? new Date().toISOString().slice(0, 10)
+  const sourceDate = meal?.date ?? fallbackDate ?? toDateKey()
   const sourceMicros = meal?.totalMicros ?? createEmptyMicronutrientTotals()
 
   return {

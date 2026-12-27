@@ -3,12 +3,11 @@ import { db } from '@/db'
 import { DEFAULT_APP_SETTINGS } from '@/schemas/settings.schema'
 import { aggregateMealsForDate, getRecentNutritionTrend } from '@/services/nutritionAggregationService'
 import { resolveDailyTargets } from '@/services/targetResolverService'
-
-function toDateKey(date: Date) {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
-}
+import { useToday } from '@/hooks/useToday'
+import { addDays } from '@/utils/dates'
 
 export function useNutritionTrend(days = 30) {
+  const today = useToday()
   const meals = useLiveQuery(() => db.meals.toArray(), [], [])
   const dailyLogs = useLiveQuery(() => db.dailyLogs.toArray(), [], [])
   const workouts = useLiveQuery(() => db.workouts.toArray(), [], [])
@@ -18,15 +17,7 @@ export function useNutritionTrend(days = 30) {
 
   const trend = meals && dailyLogs && workouts && trainingContext && profile !== undefined && settings
     ? (() => {
-        const today = new Date()
-        const startDate = new Date(today)
-        startDate.setDate(today.getDate() - days + 1)
-        const range: string[] = []
-        const cursor = new Date(startDate)
-        while (cursor <= today) {
-          range.push(toDateKey(cursor))
-          cursor.setDate(cursor.getDate() + 1)
-        }
+        const range = Array.from({ length: days }, (_, index) => addDays(today, index - days + 1))
 
         const logsMap = new Map(dailyLogs.map((log) => [log.date, log]))
         const contextMap = new Map(trainingContext.map((entry) => [entry.date, entry]))

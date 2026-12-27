@@ -12,6 +12,8 @@ import { useWorkoutLogger } from '@/hooks/useWorkoutLogger'
 import { useT } from '@/i18n'
 import { TrainingPlanSchema } from '@/schemas/trainingPlan.schema'
 import type { TrainingDayContext, TrainingPlan, WorkoutLog } from '@/types'
+import { useToday } from '@/hooks/useToday'
+import { addDays, getWeekStart, toDateKey } from '@/utils/dates'
 
 const DAY_LABELS = {
   monday: 'Monday',
@@ -40,12 +42,8 @@ function trainingModeLabel(t: ReturnType<typeof useT>['t'], mode: string): strin
 }
 
 export function getDateForDayKey(weekStart: string, dayKey: keyof typeof DAY_LABELS): string {
-  const [year, month, day] = weekStart.split('-').map(Number)
-  const base = new Date(year, (month ?? 1) - 1, day ?? 1)
   const offset = DAY_KEYS.indexOf(dayKey)
-  if (offset < 0) return weekStart
-  base.setDate(base.getDate() + offset)
-  return base.toISOString().slice(0, 10)
+  return offset < 0 ? weekStart : addDays(weekStart, offset)
 }
 
 export async function syncTrainingPlanContexts(plan: TrainingPlan) {
@@ -78,13 +76,7 @@ export async function syncTrainingPlanContexts(plan: TrainingPlan) {
 }
 
 function getCurrentWeekStart(): string {
-  const now = new Date()
-  now.setHours(0, 0, 0, 0)
-  const day = now.getDay()
-  const diff = day === 0 ? -6 : 1 - day
-  const monday = new Date(now)
-  monday.setDate(now.getDate() + diff)
-  return monday.toISOString().slice(0, 10)
+  return getWeekStart(toDateKey())
 }
 
 function createEmptyDay(dayKey: keyof typeof DAY_LABELS): TrainingPlan['days'][number] {
@@ -236,7 +228,8 @@ export function TrainingPlanGenerator() {
   const logger = useWorkoutLogger()
   const plans = useLiveQuery(async () => db.trainingPlans.toArray(), [], []) as TrainingPlan[]
   const exerciseLibrary = useLiveQuery(() => db.exerciseDefinitions.orderBy('name').toArray(), [], [])
-  const todayContext = useLiveQuery(() => db.trainingContext.where('date').equals(new Date().toISOString().slice(0, 10)).first(), [], null)
+  const today = useToday()
+  const todayContext = useLiveQuery(() => db.trainingContext.where('date').equals(today).first(), [today], null)
   const [selectedPlanId, setSelectedPlanId] = useState<string>('')
   const [draftPlan, setDraftPlan] = useState<TrainingPlan | null>(null)
   const [selectedDayId, setSelectedDayId] = useState<string | null>(null)
@@ -474,7 +467,7 @@ export function TrainingPlanGenerator() {
     const nextExercises = buildWorkoutExercisesFromDay(day)
     const finalWorkout: WorkoutLog = {
       id: crypto.randomUUID(),
-      date: new Date().toISOString().slice(0, 10),
+      date: toDateKey(),
       startTime: new Date(),
       endTime: new Date(),
       title: `${weekdayLabel(t, day.dayKey)} · ${draftPlan?.title ?? 'Training plan'}`,
@@ -487,7 +480,7 @@ export function TrainingPlanGenerator() {
   }
 
   async function setDayAsToday(day: TrainingPlan['days'][number]) {
-    const today = new Date().toISOString().slice(0, 10)
+    const today = toDateKey()
     await db.trainingContext.put({
       id: `training-context-${today}`,
       date: today,

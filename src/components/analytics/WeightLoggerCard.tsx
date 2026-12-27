@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { db } from '@/db'
 import { WeightEntrySchema } from '@/schemas/weightLog.schema'
+import { toDateKey } from '@/utils/dates'
 
 export function WeightLoggerCard() {
   const [weight, setWeight] = useState('')
@@ -17,7 +18,7 @@ export function WeightLoggerCard() {
     setMessage(null)
     setError(null)
     try {
-      const date = new Date().toISOString().slice(0, 10)
+      const date = toDateKey()
       const entry = WeightEntrySchema.parse({ id: crypto.randomUUID(), date, weightKg: Number(weight), smoothedWeightKg: Number(weight), note: note.trim() || undefined })
       await db.weightLogs.put(entry)
       setWeight('')

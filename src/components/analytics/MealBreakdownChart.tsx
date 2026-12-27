@@ -5,25 +5,16 @@ import { db } from '@/db'
 import { useT } from '@/i18n'
 import type { Meal } from '@/types'
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts'
+import { useToday } from '@/hooks/useToday'
+import { addDays } from '@/utils/dates'
 
-function formatDateKey(value: Date) {
-  const year = value.getFullYear()
-  const month = String(value.getMonth() + 1).padStart(2, '0')
-  const day = String(value.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
-}
-
-function getRangeDates(days: number | 'all', meals: Meal[]) {
+function getRangeDates(days: number | 'all', meals: Meal[], endKey: string) {
   const uniqueDates = [...new Set(meals.map((meal) => meal.date).filter(Boolean))].sort()
   if (uniqueDates.length === 0) return []
 
   if (days === 'all') return uniqueDates
 
-  const endDate = new Date()
-  const startDate = new Date(endDate)
-  startDate.setDate(endDate.getDate() - Math.max(1, days) + 1)
-  const startKey = formatDateKey(startDate)
-  const endKey = formatDateKey(endDate)
+  const startKey = addDays(endKey, 1 - Math.max(1, days))
 
   return uniqueDates.filter((date) => date >= startKey && date <= endKey)
 }
@@ -32,7 +23,8 @@ export function MealBreakdownChart({ days = 30 }: { days?: number | 'all' }) {
   const { t } = useT()
   const meals = useLiveQuery(() => db.meals.toArray(), [], []) as Meal[]
 
-  const periodDates = useMemo(() => getRangeDates(days, meals), [days, meals])
+  const today = useToday()
+  const periodDates = useMemo(() => getRangeDates(days, meals, today), [days, meals, today])
 
   const macroAverage = useMemo(() => {
     if (periodDates.length === 0) {

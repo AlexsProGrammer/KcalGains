@@ -216,4 +216,4 @@ export function MorePage() {
   )
 }
 
-const APP_VERSION = '0.7.3'
+const APP_VERSION = '0.7.4'

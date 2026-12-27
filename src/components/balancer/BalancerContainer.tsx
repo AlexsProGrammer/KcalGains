@@ -19,6 +19,8 @@ import { BalancerResultsCard } from '@/components/balancer/BalancerResultsCard'
 import { SelectedFoodList } from '@/components/balancer/SelectedFoodList'
 import { resolveDailyTargets } from '@/services/targetResolverService'
 import type { Food } from '@/types'
+import { useToday } from '@/hooks/useToday'
+import { toDateKey } from '@/utils/dates'
 
 export function BalancerContainer() {
   const { t } = useT()
@@ -38,9 +40,10 @@ export function BalancerContainer() {
   const names = new Map(balancer.selectedFoods.map((food) => [food.id, food.name]))
   const targetSource = resolveDailyTargets({ profile, settings, recentWeightKg: profile?.weightKg }).source
   const foodMap = new Map(foods.map((food) => [food.id, food]))
+  const today = useToday()
   const todayContext = useLiveQuery(
-    () => db.trainingContext.where('date').equals(new Date().toISOString().slice(0, 10)).first(),
-    [],
+    () => db.trainingContext.where('date').equals(today).first(),
+    [today],
     null,
   )
   const activeTrainingMode = useMemo(() => {
@@ -109,7 +112,7 @@ export function BalancerContainer() {
 
   async function logMeal(force = false) {
     if (!balancer.result || (!force && balancer.result.status === 'infeasible')) return
-    await commitBalancedMealToLog(balancer.result, mealType, new Date().toISOString().slice(0, 10))
+    await commitBalancedMealToLog(balancer.result, mealType, toDateKey())
     setMessage(force ? `Logged ${mealType} anyway.` : `Balanced ${mealType} meal logged.`)
   }
 

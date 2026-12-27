@@ -15,6 +15,7 @@ import { addFavoriteMeal } from '@/services/favoritesService'
 import { filterFoodsByProfile } from '@/services/foodFilterService'
 import { calculateMealMicrosFromItems, getMicronutrientProgress, MICRONUTRIENT_KEYS, resolveMicronutrientTargets } from '@/services/micronutrientTargetService'
 import { mergePlannedMeals, planDay, readPersistedPlannerPlan, suggestMeal, writePersistedPlannerPlan, type MealType, type PlannedMeal } from '@/services/mealPlannerService'
+import { toDateKey } from '@/utils/dates'
 
 const MEAL_TYPES: MealType[] = ['breakfast', 'lunch', 'dinner', 'snack']
 
@@ -98,7 +99,7 @@ export function AutoMealPlanner() {
   function favouriteMeal(planned: PlannedMeal) {
     const payload = {
       id: crypto.randomUUID(),
-      date: new Date().toISOString().slice(0, 10),
+      date: toDateKey(),
       mealType: planned.mealType,
       items: planned.result.solution.filter((item) => item.grams > 0).map((item) => ({
         foodId: item.foodId,
@@ -143,7 +144,7 @@ export function AutoMealPlanner() {
 
   async function logPlannedMeal(planned: PlannedMeal) {
     try {
-      await commitBalancedMealToLog(planned.result, planned.mealType, new Date().toISOString().slice(0, 10))
+      await commitBalancedMealToLog(planned.result, planned.mealType, toDateKey())
       setMessage(t.planner.loggedMeal.replace('{mealType}', planned.mealType))
     } catch {
       setError(t.planner.couldNotLog)
@@ -152,7 +153,7 @@ export function AutoMealPlanner() {
 
   async function logAll() {
     for (const planned of plan) {
-      await commitBalancedMealToLog(planned.result, planned.mealType, new Date().toISOString().slice(0, 10))
+      await commitBalancedMealToLog(planned.result, planned.mealType, toDateKey())
     }
     setMessage(`Logged ${plan.length} meal${plan.length === 1 ? '' : 's'}.`)
   }

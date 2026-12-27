@@ -6,14 +6,16 @@ import { Field, SelectInput, TextInput } from '@/components/ui/field'
 import { db } from '@/db'
 import { WeightEntrySchema } from '@/schemas/weightLog.schema'
 import type { WeightEntry } from '@/types'
+import { useToday } from '@/hooks/useToday'
 
 type WeightHistoryListProps = {
   viewMode: 'graph' | 'list'
 }
 
-const EMPTY_FORM = { date: new Date().toISOString().slice(0, 10), weightKg: '', note: '' }
+const EMPTY_FORM = { date: '', weightKg: '', note: '' }
 
 export function WeightHistoryList({ viewMode }: WeightHistoryListProps) {
+  const today = useToday()
   const [draft, setDraft] = useState(EMPTY_FORM)
   const [error, setError] = useState<string | null>(null)
   const [successMessage, setSuccessMessage] = useState<string | null>(null)
@@ -31,7 +33,7 @@ export function WeightHistoryList({ viewMode }: WeightHistoryListProps) {
     try {
       const parsed = WeightEntrySchema.parse({
         id: crypto.randomUUID(),
-        date: draft.date,
+        date: draft.date || today,
         weightKg: Number(draft.weightKg),
         smoothedWeightKg: Number(draft.weightKg),
         note: draft.note.trim() || undefined,
@@ -72,7 +74,7 @@ export function WeightHistoryList({ viewMode }: WeightHistoryListProps) {
       <CardContent className="space-y-4">
         <form className="grid gap-3 md:grid-cols-[1fr_1fr_auto]" onSubmit={(event) => void saveEntry(event)}>
           <Field label="Date">
-            <TextInput type="date" value={draft.date} onChange={(event) => setDraft((current) => ({ ...current, date: event.target.value }))} />
+            <TextInput type="date" value={draft.date || today} onChange={(event) => setDraft((current) => ({ ...current, date: event.target.value }))} />
           </Field>
           <Field label="Weight (kg)">
             <TextInput type="number" min="30" max="350" step="0.1" value={draft.weightKg} onChange={(event) => setDraft((current) => ({ ...current, weightKg: event.target.value }))} placeholder="80.0" />

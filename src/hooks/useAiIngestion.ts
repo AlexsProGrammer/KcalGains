@@ -4,6 +4,7 @@ import { AiMealResponseSchema } from '@/schemas/aiResponse.schema'
 import { parseAndValidateAiResponse, resolveAndLinkFoods, type LinkedAiFood } from '@/services/aiResponseParserService'
 import { calculateMealMicrosFromItems } from '@/services/micronutrientTargetService'
 import type { AiMealResponse, Meal } from '@/types'
+import { toDateKey } from '@/utils/dates'
 
 export function useAiIngestion() {
   const [rawText, setRawText] = useState('')
@@ -31,7 +32,7 @@ export function useAiIngestion() {
     return { ...result, links }
   }
 
-  async function commit(mealType: Meal['mealType'] = 'snack', date = new Date().toISOString().slice(0, 10)): Promise<Meal | undefined> {
+  async function commit(mealType: Meal['mealType'] = 'snack', date = toDateKey()): Promise<Meal | undefined> {
     if (!parsedMeal || linkedFoods.length === 0) return undefined
     setIsProcessing(true)
     try {

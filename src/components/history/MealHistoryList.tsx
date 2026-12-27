@@ -6,6 +6,7 @@ import { Field, SelectInput, TextInput } from '@/components/ui/field'
 import { db } from '@/db'
 import { MealSchema } from '@/schemas/meal.schema'
 import type { Meal } from '@/types'
+import { useToday } from '@/hooks/useToday'
 
 const MEAL_TYPES = ['breakfast', 'lunch', 'dinner', 'snack'] as const
 
@@ -13,9 +14,10 @@ type MealHistoryListProps = {
   viewMode: 'graph' | 'list'
 }
 
-const EMPTY_FORM = { date: new Date().toISOString().slice(0, 10), mealType: 'breakfast' as Meal['mealType'], calories: '', protein: '', carbs: '', fat: '' }
+const EMPTY_FORM = { date: '', mealType: 'breakfast' as Meal['mealType'], calories: '', protein: '', carbs: '', fat: '' }
 
 export function MealHistoryList({ viewMode }: MealHistoryListProps) {
+  const today = useToday()
   const [draft, setDraft] = useState(EMPTY_FORM)
   const [error, setError] = useState<string | null>(null)
   const [successMessage, setSuccessMessage] = useState<string | null>(null)
@@ -33,7 +35,7 @@ export function MealHistoryList({ viewMode }: MealHistoryListProps) {
     try {
       const parsed = MealSchema.parse({
         id: crypto.randomUUID(),
-        date: draft.date,
+        date: draft.date || today,
         mealType: draft.mealType,
         items: [],
         totalCalories: Number(draft.calories),
@@ -71,7 +73,7 @@ export function MealHistoryList({ viewMode }: MealHistoryListProps) {
       <CardContent className="space-y-4">
         <form className="grid gap-3 md:grid-cols-6" onSubmit={(event) => void addMeal(event)}>
           <Field label="Date" className="md:col-span-2">
-            <TextInput type="date" value={draft.date} onChange={(event) => setDraft((current) => ({ ...current, date: event.target.value }))} />
+            <TextInput type="date" value={draft.date || today} onChange={(event) => setDraft((current) => ({ ...current, date: event.target.value }))} />
           </Field>
           <Field label="Type" className="md:col-span-2">
             <SelectInput value={draft.mealType} onChange={(event) => setDraft((current) => ({ ...current, mealType: event.target.value as Meal['mealType'] }))}>

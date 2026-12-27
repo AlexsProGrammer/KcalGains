@@ -9,6 +9,7 @@ import { useT } from '@/i18n'
 import { useMealBalancer } from '@/hooks/useMealBalancer'
 import { useMealLogger } from '@/hooks/useMealLogger'
 import type { Food } from '@/types'
+import { toDateKey } from '@/utils/dates'
 
 const targetFields = [
   ['calories', 'Calories'],
@@ -41,7 +42,7 @@ export function BalancerDevPanel() {
     if (!balancer.result || balancer.result.solution.every((item) => item.grams <= 0)) return
     setError(null)
     try {
-      await commitBalancedMealToLog(balancer.result, mealType, new Date().toISOString().slice(0, 10))
+      await commitBalancedMealToLog(balancer.result, mealType, toDateKey())
       setMessage(`Balanced ${mealType} meal logged for today.`)
     } catch {
       setError('The balanced meal could not be logged.')

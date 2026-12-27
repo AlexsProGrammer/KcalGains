@@ -10,6 +10,7 @@ import { db } from '@/db'
 import { useT } from '@/i18n'
 import { WorkoutSchema } from '@/schemas/workout.schema'
 import type { Workout } from '@/types'
+import { parseDateKey, toDateKey } from '@/utils/dates'
 
 function normalizeWorkoutSets(workout: Record<string, any>) {
   const directSets = Array.isArray(workout?.sets) ? workout.sets : []
@@ -36,7 +37,7 @@ function normalizeWorkoutSets(workout: Record<string, any>) {
 }
 
 function formatDisplayDate(value: string) {
-  return new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' }).format(new Date(`${value}T12:00:00`))
+  return new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' }).format(parseDateKey(value))
 }
 
 export function TrainPage() {
@@ -53,11 +54,11 @@ export function TrainPage() {
           sets: normalizedSets,
           title: workout.title ?? 'Workout',
           type: workout.type ?? 'strength',
-          date: workout.date ?? new Date().toISOString().slice(0, 10),
+          date: workout.date ?? toDateKey(),
           durationMinutes: Number(workout.durationMinutes ?? 0),
         } as Workout
       })
-      .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+      .sort((a, b) => b.date.localeCompare(a.date))
       .slice(0, 3)
   }, [], []) as Workout[]
 

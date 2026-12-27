@@ -2,6 +2,7 @@ import { db } from '@/db'
 import { BackupPayloadSchema } from '@/schemas/backup.schema'
 import type { BackupPayload } from '@/types'
 import type { z } from 'zod'
+import { toDateKey } from '@/utils/dates'
 
 const BACKUP_VERSION = 1
 
@@ -75,7 +76,7 @@ function downloadBackup(payload: BackupPayload): void {
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
-  const dateStamp = new Date().toISOString().slice(0, 10)
+  const dateStamp = toDateKey()
 
   link.href = url
   link.download = `kcalgains-backup-${dateStamp}.json`

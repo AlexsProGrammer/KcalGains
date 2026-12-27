@@ -9,6 +9,7 @@ import { exportDatabaseToJson, importDatabaseFromJson } from '@/services/backupS
 import { useFoodSearch } from '@/hooks/useFoodSearch'
 import { BarcodeScannerModal } from '@/components/food/BarcodeScannerModal'
 import type { Food, Meal } from '@/types'
+import { toDateKey } from '@/utils/dates'
 
 export async function runBackupRoundTripCheck(): Promise<boolean> {
   await Promise.all([
@@ -176,7 +177,7 @@ export function DatabaseDebugger() {
 
     const meal: Meal = {
       id: crypto.randomUUID(),
-      date: new Date().toISOString().slice(0, 10),
+      date: toDateKey(),
       mealType: 'lunch',
       items: [{
         foodId: food.id,

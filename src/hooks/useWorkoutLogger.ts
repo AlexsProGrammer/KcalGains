@@ -2,13 +2,14 @@ import { useEffect, useState } from 'react'
 import { WorkoutLogSchema } from '@/schemas/workout.schema'
 import { saveWorkoutLog } from '@/db/workoutRepository'
 import type { ExerciseSet, LoggedExercise, WorkoutLog } from '@/types'
+import { toDateKey } from '@/utils/dates'
 
 const storageKey = 'kcalgains-active-workout'
 
 type WorkoutState = { workout: WorkoutLog; restSeconds: number }
 
 function newWorkout(): WorkoutLog {
-  return WorkoutLogSchema.parse({ id: crypto.randomUUID(), date: new Date().toISOString().slice(0, 10), startTime: new Date(), title: 'Workout', exercises: [] })
+  return WorkoutLogSchema.parse({ id: crypto.randomUUID(), date: toDateKey(), startTime: new Date(), title: 'Workout', exercises: [] })
 }
 
 function loadWorkout(): WorkoutLog {

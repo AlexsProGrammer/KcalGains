@@ -14,26 +14,10 @@ import { useT } from '@/i18n'
 import { MealLogCard } from '@/components/nutrition/MealLogCard'
 import { WeightQuickAddModal } from '@/components/analytics/WeightQuickAddModal'
 import type { Meal } from '@/types'
-
-const formatDate = (value: Date) => {
-  const year = value.getFullYear()
-  const month = String(value.getMonth() + 1).padStart(2, '0')
-  const day = String(value.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
-}
-
-const parseDateKey = (value: string) => {
-  const [year, month, day] = value.split('-').map(Number)
-  return new Date(year, (month ?? 1) - 1, day ?? 1)
-}
+import { useToday } from '@/hooks/useToday'
+import { addDays, parseDateKey } from '@/utils/dates'
 
 const mealOrder = ['breakfast', 'lunch', 'dinner', 'snack'] as const
-
-function getDayStart(date: Date) {
-  const next = new Date(date)
-  next.setHours(0, 0, 0, 0)
-  return next
-}
 
 function buildDateLabel(date: Date) {
   return new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', weekday: 'short' }).format(date)
@@ -46,10 +30,12 @@ function toNumber(value: number | undefined, fallback: number) {
 export function TodayPage() {
   const { t } = useT()
   const [searchParams, setSearchParams] = useSearchParams()
-  const [selectedDate, setSelectedDate] = useState(() => formatDate(new Date()))
+  const todayKey = useToday()
+  // null follows today, also across midnight.
+  const [pickedDate, setPickedDate] = useState<string | null>(null)
+  const selectedDate = pickedDate ?? todayKey
   const [successMessage, setSuccessMessage] = useState<string | null>(null)
   const [quickAddOpen, setQuickAddOpen] = useState(searchParams.get('weight') === 'quick-add')
-  const todayKey = formatDate(new Date())
 
   useEffect(() => {
     setQuickAddOpen(searchParams.get('weight') === 'quick-add')
@@ -101,14 +87,11 @@ export function TodayPage() {
   }, [profile.heightCm, profile.weightKg])
 
   const goToDay = (offset: number) => {
-    const nextDate = getDayStart(selected)
-    const candidate = new Date(nextDate)
-    candidate.setDate(candidate.getDate() + offset)
-    const nextKey = formatDate(candidate)
+    const nextKey = addDays(selectedDate, offset)
 
     if (nextKey > todayKey) return
 
-    setSelectedDate(nextKey)
+    setPickedDate(nextKey === todayKey ? null : nextKey)
   }
 
   const closeQuickAdd = () => {
@@ -206,7 +189,7 @@ export function TodayPage() {
                 return (
                   <div key={`${day.date}-${index}`} className="flex flex-1 flex-col items-center gap-2">
                     <div className={`h-12 w-full rounded-full ${active ? 'bg-accent-fill' : 'bg-surface-2'}`} />
-                    <span className="text-[10px] text-ink-low">{new Date(day.date).toLocaleDateString(undefined, { weekday: 'short' }).slice(0, 1)}</span>
+                    <span className="text-[10px] text-ink-low">{parseDateKey(day.date).toLocaleDateString(undefined, { weekday: 'short' }).slice(0, 1)}</span>
                   </div>
                 )
               })}
@@ -263,7 +246,7 @@ export function TodayPage() {
           <Button variant="ghost" size="icon" onClick={() => goToDay(-1)} aria-label={t.common.previousDay}>
             <ArrowLeft className="h-4 w-4" />
           </Button>
-          <Button variant="ghost" size="icon" onClick={() => setSelectedDate(todayKey)} aria-label={t.common.today}>
+          <Button variant="ghost" size="icon" onClick={() => setPickedDate(null)} aria-label={t.common.today}>
             <Activity className="h-4 w-4" />
           </Button>
           <Button variant="ghost" size="icon" onClick={() => goToDay(1)} aria-label={t.common.nextDay} disabled={selectedDate >= todayKey}>

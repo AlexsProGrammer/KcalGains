@@ -6,18 +6,20 @@ import { Field, SelectInput, TextInput } from '@/components/ui/field'
 import { db } from '@/db'
 import { ExerciseDefinitionSchema, WorkoutSchema } from '@/schemas/workout.schema'
 import type { Workout, ExerciseDefinition } from '@/types'
+import { useToday } from '@/hooks/useToday'
 
 type WorkoutHistoryListProps = {
   viewMode: 'graph' | 'list'
 }
 
 const EMPTY_FORM: { date: string; type: Workout['type']; durationMinutes: string } = {
-  date: new Date().toISOString().slice(0, 10),
+  date: '',
   type: 'strength',
   durationMinutes: '',
 }
 
 export function WorkoutHistoryList({ viewMode }: WorkoutHistoryListProps) {
+  const today = useToday()
   const [draft, setDraft] = useState(EMPTY_FORM)
   const [error, setError] = useState<string | null>(null)
   const [successMessage, setSuccessMessage] = useState<string | null>(null)
@@ -36,7 +38,7 @@ export function WorkoutHistoryList({ viewMode }: WorkoutHistoryListProps) {
     try {
       const parsed = WorkoutSchema.parse({
         id: crypto.randomUUID(),
-        date: draft.date,
+        date: draft.date || today,
         type: draft.type,
         durationMinutes: draft.durationMinutes ? Number(draft.durationMinutes) : undefined,
         notes: undefined,
@@ -74,7 +76,7 @@ export function WorkoutHistoryList({ viewMode }: WorkoutHistoryListProps) {
       <CardContent className="space-y-4">
         <form className="grid gap-3 md:grid-cols-[1fr_1fr_auto]" onSubmit={(event) => void addWorkout(event)}>
           <Field label="Date">
-            <TextInput type="date" value={draft.date} onChange={(event) => setDraft((current) => ({ ...current, date: event.target.value }))} />
+            <TextInput type="date" value={draft.date || today} onChange={(event) => setDraft((current) => ({ ...current, date: event.target.value }))} />
           </Field>
           <Field label="Type">
             <SelectInput value={draft.type} onChange={(event) => setDraft((current) => ({ ...current, type: event.target.value as Workout['type'] }))}>

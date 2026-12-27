@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { db } from '@/db'
 import { WeightEntrySchema } from '@/schemas/weightLog.schema'
+import { useToday } from '@/hooks/useToday'
 
 type WeightQuickAddModalProps = {
   open: boolean
@@ -10,7 +11,10 @@ type WeightQuickAddModalProps = {
 }
 
 export function WeightQuickAddModal({ open, onClose, defaultDate }: WeightQuickAddModalProps) {
-  const [date, setDate] = useState(defaultDate ?? new Date().toISOString().slice(0, 10))
+  const today = useToday()
+  // Empty until the user picks a date, so the default follows the selected day.
+  const [pickedDate, setDate] = useState('')
+  const date = pickedDate || defaultDate || today
   const [weightKg, setWeightKg] = useState('')
   const [note, setNote] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -33,6 +37,7 @@ export function WeightQuickAddModal({ open, onClose, defaultDate }: WeightQuickA
       })
 
       await db.weightLogs.put(entry)
+      setDate('')
       setWeightKg('')
       setNote('')
       setSuccess(`Saved ${entry.weightKg.toFixed(1)} kg for ${entry.date}.`)

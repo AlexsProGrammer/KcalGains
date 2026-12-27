@@ -1,4 +1,5 @@
 import Dexie, { type Table } from 'dexie'
+import { repairShiftedPlanDates } from '@/db/migrations'
 import { normalizeFoodMicros } from '@/schemas/food.schema'
 import { DEFAULT_APP_SETTINGS } from '@/schemas/settings.schema'
 import type { AppSettings, DailyLog, ExerciseDefinition, Food, Meal, Profile, TrainingDayContext, TrainingPlan, WeightEntry, Workout } from '@/types'
@@ -263,5 +264,8 @@ export class FitnessTrackerDB extends Dexie {
       .upgrade(async (transaction) => {
         await transaction.table('trainingPlans').clear().catch(() => undefined)
       })
+
+    // No index changes; repairs plan dates that were saved in UTC.
+    this.version(14).stores({}).upgrade(repairShiftedPlanDates)
   }
 }
