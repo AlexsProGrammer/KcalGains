@@ -36,6 +36,7 @@ ${JSON.stringify(AI_MEAL_RESPONSE_CONTRACT, null, 2)}
 `
 }
 
+// Stays at version 1, where an empty list means "not included" and never clears a table.
 export const AI_BACKUP_PAYLOAD_CONTRACT = {
   version: 1,
   exportedAt: 'string (ISO 8601 datetime)',
@@ -77,6 +78,11 @@ export const AI_BACKUP_PAYLOAD_CONTRACT = {
   workouts: '[] (leave empty unless workouts are described)',
   dailyLogs: '[] (leave empty)',
   profile: '[] (leave empty)',
+  weightLogs: '[] (leave empty)',
+  settings: '[] (leave empty)',
+  exerciseDefinitions: '[] (leave empty)',
+  trainingContext: '[] (leave empty)',
+  trainingPlans: '[] (leave empty)',
 }
 
 export function buildBackupImportPrompt(sourceText: string): string {

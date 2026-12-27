@@ -1,5 +1,4 @@
 import type { z } from 'zod'
-import { BackupPayloadSchema } from '@/schemas/backup.schema'
 import { DailyLogSchema } from '@/schemas/dailyLog.schema'
 import { AllergenTagSchema, FoodSchema, MicronutrientSchema } from '@/schemas/food.schema'
 import { MealItemSchema, MealSchema } from '@/schemas/meal.schema'
@@ -35,7 +34,6 @@ export type Locale = z.infer<typeof LocaleSchema>
 export type Density = z.infer<typeof DensitySchema>
 export type ReduceMotion = z.infer<typeof ReduceMotionSchema>
 export type MicronutrientView = z.infer<typeof MicronutrientViewSchema>
-export type BackupPayload = z.infer<typeof BackupPayloadSchema>
 export type PromptContext = z.infer<typeof PromptContextSchema>
 export type AiMealItem = z.infer<typeof AiMealItemSchema>
 export type AiMealResponse = z.infer<typeof AiMealResponseSchema>

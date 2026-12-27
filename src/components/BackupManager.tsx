@@ -1,6 +1,7 @@
 import { Check, Copy, Download, FileJson, Sparkles, Upload } from 'lucide-react'
 import { useRef, useState, type DragEvent } from 'react'
-import { useBackup } from '@/hooks/useBackup'
+import { BackupPreview } from '@/components/BackupPreview'
+import { useBackup, useBackupLabels } from '@/hooks/useBackup'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
@@ -8,7 +9,13 @@ import { Field, SelectInput } from '@/components/ui/field'
 import { copyToClipboard } from '@/services/clipboardService'
 import { useT } from '@/i18n'
 import { extractJsonFromText } from '@/services/aiResponseParserService'
-import { DEFAULT_BACKUP_SELECTION, type BackupSelection, type ImportMode } from '@/services/backupService'
+import {
+  BACKUP_SECTIONS,
+  DEFAULT_BACKUP_SELECTION,
+  type BackupSectionName,
+  type BackupSelection,
+  type ImportMode,
+} from '@/services/backupService'
 import { generateBackupImportPrompt } from '@/services/promptSynthesizerService'
 
 export function BackupManager() {
@@ -21,28 +28,15 @@ export function BackupManager() {
   const [responseText, setResponseText] = useState('')
   const [copied, setCopied] = useState(false)
   const [pasteError, setPasteError] = useState<string | null>(null)
-  const { error, exportBackup, importBackup, isLoading, successMessage, summary, validationIssues } = useBackup()
+  const { cancelImport, error, exportBackup, importPreview, isLoading, loadBackup, preview, successMessage, summary } = useBackup()
+  const labels = useBackupLabels()
 
-  const BACKUP_TABLE_LABELS: Record<keyof typeof DEFAULT_BACKUP_SELECTION, string> = {
-    foods: t.more.tableFoods,
-    meals: t.more.tableMeals,
-    workouts: t.more.tableWorkouts,
-    dailyLogs: t.more.tableDailyLogs,
-    profile: t.more.tableProfile,
-    settings: t.more.tableSettings,
-    exerciseDefinitions: t.more.tableExercises,
-    trainingContext: t.more.tableContext,
-    trainingPlans: t.more.tablePlans,
-  }
-
-  function updateSelection(table: keyof typeof DEFAULT_BACKUP_SELECTION, nextValue: boolean) {
-    setSelection((current) => ({ ...current, [table]: nextValue }))
+  function updateSelection(section: BackupSectionName, nextValue: boolean) {
+    setSelection((current) => ({ ...current, [section]: nextValue }))
   }
 
   async function handleFile(file: File | undefined) {
-    if (file) {
-      await importBackup(file, mode, selection)
-    }
+    if (file) await loadBackup(file)
   }
 
   async function copyImportPrompt() {
@@ -61,9 +55,11 @@ export function BackupManager() {
       return
     }
 
-    const file = new File([json], 'ai-import.json', { type: 'application/json' })
-    const result = await importBackup(file, mode, selection)
-    if (result.success) setResponseText('')
+    await loadBackup(new File([json], 'ai-import.json', { type: 'application/json' }))
+  }
+
+  async function confirmImport() {
+    if (await importPreview(mode, selection)) setResponseText('')
   }
 
   function handleDrop(event: DragEvent<HTMLDivElement>) {
@@ -90,14 +86,14 @@ export function BackupManager() {
         <div className="mt-4 rounded-lg border border-slate-800 bg-slate-950/40 p-3">
           <div className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-slate-400">{t.more.backupContents}</div>
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            {Object.entries(BACKUP_TABLE_LABELS).map(([table, label]) => (
-              <label key={table} className="flex items-center gap-2 rounded-md border border-slate-800 bg-slate-950/60 px-2 py-2 text-sm text-slate-200">
+            {BACKUP_SECTIONS.map((section) => (
+              <label key={section} className="flex items-center gap-2 rounded-md border border-slate-800 bg-slate-950/60 px-2 py-2 text-sm text-slate-200">
                 <input
                   type="checkbox"
-                  checked={Boolean(selection[table as keyof typeof DEFAULT_BACKUP_SELECTION])}
-                  onChange={(event) => updateSelection(table as keyof typeof DEFAULT_BACKUP_SELECTION, event.target.checked)}
+                  checked={Boolean(selection[section])}
+                  onChange={(event) => updateSelection(section, event.target.checked)}
                 />
-                {label}
+                {labels[section]}
               </label>
             ))}
           </div>
@@ -192,6 +188,16 @@ export function BackupManager() {
 
           {pasteError ? <Alert className="mt-3" variant="warning">{pasteError}</Alert> : null}
         </div>
+        {preview ? (
+          <BackupPreview
+            preview={preview}
+            mode={mode}
+            selection={selection}
+            disabled={isLoading}
+            onImport={() => void confirmImport()}
+            onCancel={cancelImport}
+          />
+        ) : null}
         {successMessage ? <Alert className="mt-4" variant="success">{successMessage}</Alert> : null}
         {summary ? (
           <div className="mt-3 overflow-hidden rounded-md border border-slate-800">
@@ -203,7 +209,7 @@ export function BackupManager() {
             </div>
             {Object.entries(summary).map(([table, counts]) => (
               <div key={table} className="grid grid-cols-4 gap-2 border-b border-slate-800 px-3 py-2 text-sm text-slate-300 last:border-0">
-                <span>{table}</span>
+                <span>{labels[table as BackupSectionName]}</span>
                 <span>{counts.added}</span>
                 <span>{counts.updated}</span>
                 <span>{counts.skipped}</span>
@@ -214,15 +220,6 @@ export function BackupManager() {
         {error ? (
           <Alert className="mt-4" variant="error" title={t.more.backupErrorTitle}>
             <p>{error}</p>
-            {validationIssues.length > 0 ? (
-              <ul className="mt-2 list-disc pl-5">
-                {validationIssues.map((issue, index) => (
-                  <li key={`${issue.path.join('.')}-${index}`}>
-                    {issue.path.length > 0 ? `${issue.path.join('.')}: ` : ''}{issue.message}
-                  </li>
-                ))}
-              </ul>
-            ) : null}
           </Alert>
         ) : null}
       </CardContent>

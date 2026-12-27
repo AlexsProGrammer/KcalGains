@@ -119,4 +119,5 @@ export const FoodSchema = z.object({
   notes: z.string().optional(),
   isCustom: z.boolean(),
   createdAt: z.string().datetime().or(z.string()),
+  updatedAt: z.string().optional(),
 }).passthrough()

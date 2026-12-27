@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.7.5 – 2026-12-27
+
+### Fixed
+- Backups now include weight entries, favourite meals, the meal plan and an unfinished workout.
+- One invalid record no longer stops the whole export. It is saved separately in the backup file.
+- Importing no longer empties data that the file does not contain.
+- Merging an old backup no longer replaces newer records.
+
+### Changed
+- Importing shows what will happen first and waits for your confirmation. Overwriting downloads a safety backup before it asks.
+- When merging, if it cannot be told which copy is newer, the one on your device is kept. To move everything to a new device, use overwrite.
+- Tables you do not select are left out of an export.
+- Resetting the app now asks you to type `RESET` and offers an export first.
+- The Developer section is only available in development builds.
+- New backup format (version 2). Older backups can still be imported; older app versions cannot read new ones reliably.
+
+### Development
+- Backup contents are listed once in `src/services/backupTables.ts`; a test fails if a database table is missing.
+- Foods, meals, workouts, profile, weight entries and plans now record `updatedAt`.
+
 ## 0.7.4 – 2026-12-27
 
 ### Fixed

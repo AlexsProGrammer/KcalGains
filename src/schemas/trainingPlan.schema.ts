@@ -36,6 +36,7 @@ export const TrainingPlanSchema = z.object({
   weekStart: IsoDateSchema.optional(),
   completedDayIds: z.array(z.string()).default([]),
   days: z.array(TrainingPlanDaySchema).min(7).max(7),
+  updatedAt: z.string().optional(),
 })
 
 export type TrainingPlanDay = z.infer<typeof TrainingPlanDaySchema>

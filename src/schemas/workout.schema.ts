@@ -16,6 +16,7 @@ export const WorkoutSchema = z.object({
   durationMinutes: z.number().nonnegative(),
   caloriesBurned: z.number().nonnegative().optional(),
   sets: z.array(SetSchema),
+  updatedAt: z.string().optional(),
 })
 
 export const ExerciseDefinitionSchema = z.object({
@@ -50,4 +51,5 @@ export const WorkoutLogSchema = z.object({
   title: z.string().min(1),
   exercises: z.array(LoggedExerciseSchema),
   estimatedCaloriesBurned: z.number().nonnegative().optional(),
+  updatedAt: z.string().optional(),
 })

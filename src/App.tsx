@@ -1,6 +1,5 @@
 import { Activity } from 'lucide-react'
 import { BackupManager } from '@/components/BackupManager'
-import { DatabaseDebugger } from '@/components/DatabaseDebugger'
 import { StorageStatus } from '@/components/StorageStatus'
 import { FoodManagement } from '@/components/food/FoodManagement'
 import { BalancerContainer } from '@/components/balancer/BalancerContainer'
@@ -105,9 +104,6 @@ function App() {
           <BackupManager />
         </section>
 
-        <section className="mt-4 max-w-2xl">
-          <DatabaseDebugger />
-        </section>
       </div>
     </main>
       <ReloadPrompt />

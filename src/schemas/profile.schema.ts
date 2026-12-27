@@ -49,6 +49,7 @@ export const ProfileSchema = z.object({
   micronutrientTargets: MicronutrientTargetSchema.optional(),
   /** Signed weekly body-weight change target; negative for fat loss. */
   goalRateKgPerWeek: z.number().min(-1.5).max(1.5).default(0),
+  updatedAt: z.string().optional(),
 })
 
 export const ACTIVITY_MULTIPLIERS: Record<z.infer<typeof ActivityLevelSchema>, number> = {

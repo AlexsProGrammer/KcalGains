@@ -4,8 +4,6 @@ import { Github } from 'lucide-react'
 import { BackupManager } from '@/components/BackupManager'
 import { StorageStatus } from '@/components/StorageStatus'
 import { AiBridgeContainer } from '@/components/ai-bridge/AiBridgeContainer'
-import { BalancerDevPanel } from '@/components/balancer/BalancerDevPanel'
-import { DatabaseDebugger } from '@/components/DatabaseDebugger'
 import { AppearanceSettings } from '@/components/settings/AppearanceSettings'
 import { ModuleSettingsPanel } from '@/components/settings/ModuleSettingsPanel'
 import { AllergyConstraintsForm } from '@/components/settings/AllergyConstraintsForm'
@@ -17,8 +15,12 @@ import { db } from '@/db'
 import { clearOnboardingState } from '@/db/settingsRepository'
 import { useT } from '@/i18n'
 import { clsx } from 'clsx'
+import { lazy, useState } from 'react'
+import { TextInput, Field } from '@/components/ui/field'
+import { exportDatabaseToJson } from '@/services/backupService'
 
-const developerNavItem = { to: '/more/developer', label: 'developer', icon: Wrench } as const
+// Development builds only: the import disappears from the production bundle.
+const DeveloperPanel = import.meta.env.DEV ? lazy(() => import('@/components/more/DeveloperPanel')) : null
 
 const navItems = [
   { to: '/more/profile', label: 'profile', icon: Target },
@@ -29,7 +31,7 @@ const navItems = [
   { to: '/more/ai', label: 'ai', icon: Sparkles },
   { to: '/more/about', label: 'about', icon: Wand2 },
   { to: '/more/danger', label: 'danger', icon: AlertTriangle },
-  developerNavItem,
+  ...(import.meta.env.DEV ? [{ to: '/more/developer', label: 'developer', icon: Wrench } as const] : []),
 ] as const
 
 function AboutCard() {
@@ -76,19 +78,22 @@ function AboutCard() {
   )
 }
 
-function DeveloperPanel() {
-  return (
-    <div className="space-y-4">
-      <DatabaseDebugger />
-      <BalancerDevPanel />
-    </div>
-  )
-}
-
 function DangerZone() {
   const { t } = useT()
+  const [typed, setTyped] = useState('')
+  const [exportState, setExportState] = useState<'done' | 'failed' | null>(null)
+  const confirmed = typed.trim() === t.more.resetWord
+
+  const handleExport = async () => {
+    try {
+      await exportDatabaseToJson()
+      setExportState('done')
+    } catch {
+      setExportState('failed')
+    }
+  }
+
   const handleReset = async () => {
-    const confirmed = window.confirm(t.more.resetConfirm)
     if (!confirmed) return
 
     try {
@@ -139,8 +144,19 @@ function DangerZone() {
           <div className="font-medium text-danger">{t.more.resetAllData}</div>
           <p className="mt-2 text-sm text-ink-mid">{t.more.cannotUndo}</p>
         </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <Button type="button" variant="secondary" onClick={() => void handleExport()}>
+            {t.more.exportFirst}
+          </Button>
+          {exportState ? (
+            <span role="status">{exportState === 'done' ? t.more.exported : t.more.errorExport}</span>
+          ) : null}
+        </div>
+        <Field className="max-w-xs" label={t.more.typeToReset.replace('{word}', t.more.resetWord)}>
+          <TextInput value={typed} onChange={(event) => setTyped(event.target.value)} autoComplete="off" />
+        </Field>
         <div className="flex flex-wrap gap-3">
-          <Button type="button" variant="danger" onClick={() => void handleReset()}>
+          <Button type="button" variant="danger" disabled={!confirmed} onClick={() => void handleReset()}>
             {t.more.deleteAllReset}
           </Button>
         </div>
@@ -168,7 +184,7 @@ export function MorePage() {
     danger: <DangerZone />,
     ai: <AiBridgeContainer />,
     about: <AboutCard />,
-    developer: <DeveloperPanel />,
+    ...(DeveloperPanel ? { developer: <DeveloperPanel /> } : {}),
   }
 
   const activeSection = section in contentMap ? section : 'profile'
@@ -216,4 +232,4 @@ export function MorePage() {
   )
 }
 
-const APP_VERSION = '0.7.4'
+const APP_VERSION = '0.7.5'

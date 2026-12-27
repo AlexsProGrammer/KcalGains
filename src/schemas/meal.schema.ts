@@ -22,4 +22,5 @@ export const MealSchema = z.object({
   totalCarbs: z.number().nonnegative(),
   totalFat: z.number().nonnegative(),
   totalMicros: MicronutrientSchema.default({}),
+  updatedAt: z.string().optional(),
 })

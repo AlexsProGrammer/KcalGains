@@ -136,4 +136,5 @@ export const AppSettingsSchema = z.object({
   updatedAt: z.coerce.date().default(() => new Date()),
 })
 
-export const DEFAULT_APP_SETTINGS = AppSettingsSchema.parse({})
+// Dated to the epoch so that untouched defaults never count as newer than a backup.
+export const DEFAULT_APP_SETTINGS = AppSettingsSchema.parse({ updatedAt: new Date(0) })
