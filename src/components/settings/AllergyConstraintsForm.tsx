@@ -8,6 +8,7 @@ import { useProfile } from '@/hooks/useProfile'
 import { useT } from '@/i18n'
 import { ALLERGEN_TAGS } from '@/schemas/food.schema'
 import type { AllergenTag, DietaryPattern, SweatType } from '@/types'
+import { showToast } from '@/components/ui/toastStore'
 
 function dietLabel(t: ReturnType<typeof useT>['t'], value: DietaryPattern): string {
   const map: Record<DietaryPattern, string> = {
@@ -34,7 +35,6 @@ export function AllergyConstraintsForm() {
   const [allergens, setAllergens] = useState<AllergenTag[]>([])
   const [dietaryPattern, setDietaryPattern] = useState<DietaryPattern>('standard')
   const [sweatType, setSweatType] = useState<SweatType>('normal')
-  const [message, setMessage] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -52,12 +52,11 @@ export function AllergyConstraintsForm() {
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    setMessage(null)
     setError(null)
 
     try {
       await saveProfile({ allergens, dietaryPattern, sweatType })
-      setMessage(t.more.healthSaved)
+      showToast(t.more.healthSaved)
     } catch {
       setError(t.more.healthError)
     }
@@ -101,7 +100,7 @@ export function AllergyConstraintsForm() {
           {dietaryPattern === 'low_fodmap' ? <p className="text-xs text-warning">{t.more.lowFodmapWarning}</p> : null}
 
           <Button type="submit">{t.more.saveHealthRules}</Button>
-          {message ? <Alert variant="success">{message}</Alert> : null}
+          
           {error ? <Alert variant="error">{error}</Alert> : null}
         </form>
       </CardContent>

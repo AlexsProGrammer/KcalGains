@@ -7,6 +7,7 @@ import { Alert } from '@/components/ui/alert'
 import { db } from '@/db'
 import { FoodSchema } from '@/schemas/food.schema'
 import type { Food } from '@/types'
+import { deleteWithUndo } from '@/services/deleteWithUndo'
 
 type FoodHistoryListProps = {
   viewMode: 'graph' | 'list'
@@ -57,8 +58,8 @@ export function FoodHistoryList({ viewMode }: FoodHistoryListProps) {
     await db.foods.put(FoodSchema.parse({ ...food, ...patch }))
   }
 
-  async function deleteFood(id: string) {
-    await db.foods.delete(id)
+  async function deleteFood(food: Food) {
+    await deleteWithUndo(db.foods, food, food.name)
   }
 
   if (viewMode === 'graph') {
@@ -124,7 +125,7 @@ export function FoodHistoryList({ viewMode }: FoodHistoryListProps) {
                   <Field label="Fat (g)" className="flex-1">
                     <TextInput type="number" min="0" step="1" defaultValue={String(food.fat)} onBlur={(event) => void updateFood(food, { fat: Number(event.target.value) })} />
                   </Field>
-                  <Button type="button" variant="secondary" size="sm" onClick={() => void deleteFood(food.id)}>
+                  <Button type="button" variant="secondary" size="sm" onClick={() => void deleteFood(food)}>
                     Delete
                   </Button>
                 </div>

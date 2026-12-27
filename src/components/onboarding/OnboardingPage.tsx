@@ -12,6 +12,7 @@ import { ActivityLevelSchema, DietaryPatternSchema, FitnessGoalSchema, GOAL_DEFA
 import { isValidBirthYear, isValidHeight, isValidWeight, loadWizardForm, saveOnboarding, type WizardForm } from '@/services/onboardingService'
 import { ACCENT_OPTIONS } from '@/theme/accents'
 import type { AccentName, ActivityLevel, AllergenTag, BiologicalSex, DietaryPattern, FitnessGoal, SweatType } from '@/types'
+import { Dialog } from '@/components/ui/dialog'
 
 const ONBOARDING_STATE_KEY = 'kcalgains.onboardingState'
 
@@ -46,6 +47,8 @@ export function OnboardingPage({ modalMode = false }: { modalMode?: boolean }) {
   const [error, setError] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
+  const [isDirty, setIsDirty] = useState(false)
+
   // Loaded once: later database changes must not overwrite what the user typed.
   useEffect(() => {
     let cancelled = false
@@ -56,6 +59,7 @@ export function OnboardingPage({ modalMode = false }: { modalMode?: boolean }) {
   }, [])
 
   function update<Key extends keyof WizardForm>(key: Key, value: WizardForm[Key]) {
+    setIsDirty(true)
     setForm((current) => (current ? { ...current, [key]: value } : current))
   }
 
@@ -72,10 +76,16 @@ export function OnboardingPage({ modalMode = false }: { modalMode?: boolean }) {
     leave()
   }
 
-  const wrapperClass = modalMode ? 'fixed inset-0 z-[80] flex overflow-y-auto bg-surface-0/65 p-4 backdrop-blur-sm' : 'flex min-h-[70vh]'
+  // Closing the dialog is the same as "Skip for now".
+  const inDialog = (title: string, content: ReactNode, footer?: ReactNode, header?: ReactNode) => (
+    <Dialog open closeOnOutsideClick={false} onClose={() => void handleSkip()} dirty={isDirty} size="lg" eyebrow={t.nav.onboarding} title={title} header={header} footer={footer}>
+      {content}
+    </Dialog>
+  )
 
   if (!form) {
-    return <div className={wrapperClass}>{error ? <Alert className="m-auto" variant="error">{error}</Alert> : null}</div>
+    const problem = error ? <Alert className="m-auto" variant="error">{error}</Alert> : null
+    return modalMode ? inDialog(t.shell.setup, problem) : <div className="flex min-h-[70vh]">{problem}</div>
   }
 
   const heightError = showErrors && !isValidHeight(form.heightCm) ? text.heightError : undefined
@@ -306,46 +316,55 @@ export function OnboardingPage({ modalMode = false }: { modalMode?: boolean }) {
     else goTo(step + 1)
   }
 
+  const progress = (
+    <div className="mb-3">
+      <div className="mb-2 flex items-center justify-between text-[10px] font-semibold uppercase tracking-[0.18em] text-ink-low">
+        <span>{t.shell.setup}</span>
+        <span>{step + 1}/{steps.length}</span>
+      </div>
+      <div className="h-2 overflow-hidden rounded-full bg-surface-2">
+        <div className="h-full rounded-full bg-accent-fill transition-all" style={{ width: `${((step + 1) / steps.length) * 100}%` }} />
+      </div>
+    </div>
+  )
+
+  const content = (
+    <div className="space-y-5">
+      <p className="text-sm text-ink-mid">{currentStep.subtitle}</p>
+      {currentStep.content}
+      {error ? <Alert variant="error">{error}</Alert> : null}
+    </div>
+  )
+
+  const actions = (
+    <div className="flex w-full flex-wrap items-center justify-between gap-3">
+      <Button type="button" variant="ghost" onClick={() => void handleSkip()} disabled={isSubmitting}>{text.skip}</Button>
+
+      <div className="ml-auto flex gap-3">
+        {step > 0 ? (
+          <Button type="button" variant="secondary" onClick={() => goTo(step - 1)} disabled={isSubmitting}>
+            <ArrowLeft className="h-4 w-4" />
+            {text.back}
+          </Button>
+        ) : null}
+        <Button type="button" onClick={() => handleContinue(form)} disabled={isSubmitting}>
+          {isLastStep ? text.finish : text.continue}
+          <ArrowRight className="h-4 w-4" />
+        </Button>
+      </div>
+    </div>
+  )
+
+  if (modalMode) return inDialog(currentStep.title, content, actions, progress)
+
   return (
-    <div className={wrapperClass}>
-      <Card className={modalMode ? 'm-auto w-full max-w-2xl overflow-hidden border border-line/80 shadow-2xl' : 'm-auto w-full max-w-2xl overflow-hidden'}>
-        <div className="border-b border-line bg-surface-1 p-4">
-          <div className="mb-3 flex items-center justify-between text-[10px] font-semibold uppercase tracking-[0.18em] text-ink-low">
-            <span>{t.shell.setup}</span>
-            <span>{step + 1}/{steps.length}</span>
-          </div>
-          <div className="h-2 overflow-hidden rounded-full bg-surface-2">
-            <div className="h-full rounded-full bg-accent-fill transition-all" style={{ width: `${((step + 1) / steps.length) * 100}%` }} />
-          </div>
-        </div>
-
+    <div className="flex min-h-[70vh]">
+      <Card className="m-auto w-full max-w-2xl overflow-hidden">
         <CardContent className="space-y-5 p-5 sm:p-6">
-          <div>
-            <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-accent-text">{t.nav.onboarding}</p>
-            <h2 className="mt-2 text-2xl font-semibold text-ink-hi">{currentStep.title}</h2>
-            <p className="mt-2 text-sm text-ink-mid">{currentStep.subtitle}</p>
-          </div>
-
-          {currentStep.content}
-
-          {error ? <Alert variant="error">{error}</Alert> : null}
-
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-            <Button type="button" variant="ghost" onClick={() => void handleSkip()} disabled={isSubmitting}>{text.skip}</Button>
-
-            <div className="ml-auto flex gap-3">
-              {step > 0 ? (
-                <Button type="button" variant="secondary" onClick={() => goTo(step - 1)} disabled={isSubmitting}>
-                  <ArrowLeft className="h-4 w-4" />
-                  {text.back}
-                </Button>
-              ) : null}
-              <Button type="button" onClick={() => handleContinue(form)} disabled={isSubmitting}>
-                {isLastStep ? text.finish : text.continue}
-                <ArrowRight className="h-4 w-4" />
-              </Button>
-            </div>
-          </div>
+          {progress}
+          <h2 className="text-2xl font-semibold text-ink-hi">{currentStep.title}</h2>
+          {content}
+          {actions}
         </CardContent>
       </Card>
     </div>

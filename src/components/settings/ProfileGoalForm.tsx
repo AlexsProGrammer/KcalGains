@@ -11,6 +11,7 @@ import { useT } from '@/i18n'
 import { GOAL_DEFAULT_RATES } from '@/schemas/profile.schema'
 import { resolveMicronutrientTargets } from '@/services/micronutrientTargetService'
 import type { ActivityLevel, BiologicalSex, DietaryPattern, FitnessGoal, SweatType } from '@/types'
+import { showToast } from '@/components/ui/toastStore'
 
 function goalLabel(t: ReturnType<typeof useT>['t'], value: FitnessGoal): string {
   const map: Record<FitnessGoal, string> = {
@@ -88,7 +89,6 @@ export function ProfileGoalForm() {
   const [sweatType, setSweatType] = useState<SweatType>('normal')
   const [budgetPerDay, setBudgetPerDay] = useState('')
   const [micronutrientTargets, setMicronutrientTargets] = useState<Record<string, number>>({})
-  const [message, setMessage] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -117,7 +117,6 @@ export function ProfileGoalForm() {
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    setMessage(null)
     setError(null)
 
     try {
@@ -136,7 +135,7 @@ export function ProfileGoalForm() {
         ),
         goalRateKgPerWeek: Number(goalRate) || 0,
       })
-      setMessage(t.more.profileSaved)
+      showToast(t.more.profileSaved)
     } catch {
       setError(t.more.profileError)
     }
@@ -236,7 +235,7 @@ export function ProfileGoalForm() {
               {t.more.openSetupWizard}
             </Button>
           </div>
-          {message ? <Alert variant="success">{message}</Alert> : null}
+          
           {error ? <Alert variant="error">{error}</Alert> : null}
         </form>
       </CardContent>

@@ -1,4 +1,4 @@
-import { Camera, Flashlight, ScanLine, X } from 'lucide-react'
+import { Camera, Flashlight, ScanLine } from 'lucide-react'
 import { useState } from 'react'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -6,6 +6,7 @@ import { useT } from '@/i18n'
 import { resolveBarcode } from '@/services/barcodeScannerService'
 import { useBarcodeScanner } from '@/hooks/useBarcodeScanner'
 import type { Food } from '@/types'
+import { Dialog } from '@/components/ui/dialog'
 
 type BarcodeScannerModalProps = {
   open: boolean
@@ -14,6 +15,17 @@ type BarcodeScannerModalProps = {
 }
 
 export function BarcodeScannerModal({ open, onClose, onFoodResolved }: BarcodeScannerModalProps) {
+  const { t } = useT()
+
+  return (
+    <Dialog open={open} onClose={onClose} eyebrow={t.common.lookup} title={t.common.scanBarcode}>
+      {/* Mounted only while open: unmounting stops the camera, however the dialog was closed. */}
+      <Scanner onClose={onClose} onFoodResolved={onFoodResolved} />
+    </Dialog>
+  )
+}
+
+function Scanner({ onClose, onFoodResolved }: Omit<BarcodeScannerModalProps, 'open'>) {
   const { t } = useT()
   const [manualBarcode, setManualBarcode] = useState('')
   const [isResolving, setIsResolving] = useState(false)
@@ -42,28 +54,13 @@ export function BarcodeScannerModal({ open, onClose, onFoodResolved }: BarcodeSc
   }
 
   const { error: scannerError, isScanning, toggleTorch, videoRef } = useBarcodeScanner({
-    enabled: open,
+    enabled: true,
     onDetected: (barcode) => void handleBarcode(barcode),
   })
 
-  if (!open) {
-    return null
-  }
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/90 p-4" role="dialog" aria-modal="true" aria-labelledby="barcode-scanner-title">
-      <div className="w-full max-w-lg rounded-lg border border-slate-700 bg-slate-900 shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-800 px-5 py-4">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-emerald-400">{t.common.lookup}</p>
-            <h2 id="barcode-scanner-title" className="mt-1 text-lg font-semibold text-slate-100">{t.common.scanBarcode}</h2>
-          </div>
-          <Button type="button" variant="ghost" size="sm" aria-label="Close scanner" onClick={onClose}>
-            <X className="h-4 w-4" aria-hidden="true" />
-          </Button>
-        </div>
-
-        <div className="relative aspect-video overflow-hidden bg-black">
+    <>
+        <div className="relative aspect-video overflow-hidden rounded-lg bg-black">
           <video ref={videoRef} className="h-full w-full object-cover" autoPlay muted playsInline />
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
             <div className="h-28 w-56 border-2 border-emerald-400 shadow-[0_0_0_999px_rgba(2,6,23,0.45)]" />
@@ -77,10 +74,10 @@ export function BarcodeScannerModal({ open, onClose, onFoodResolved }: BarcodeSc
           </Button>
         </div>
 
-        <div className="space-y-4 px-5 py-5">
+        <div className="space-y-4 pt-4">
           {scannerError ? <Alert variant="warning" title="Camera unavailable">{scannerError} Use the manual barcode field below.</Alert> : null}
           {resolveError ? <Alert variant="error">{resolveError}</Alert> : null}
-          <form className="flex gap-2" onSubmit={(event) => { event.preventDefault(); void handleBarcode(manualBarcode) }}>
+          <form className="flex flex-wrap gap-2" onSubmit={(event) => { event.preventDefault(); void handleBarcode(manualBarcode) }}>
             <input
               value={manualBarcode}
               onChange={(event) => setManualBarcode(event.target.value)}
@@ -96,7 +93,6 @@ export function BarcodeScannerModal({ open, onClose, onFoodResolved }: BarcodeSc
             </Button>
           </form>
         </div>
-      </div>
-    </div>
+    </>
   )
 }

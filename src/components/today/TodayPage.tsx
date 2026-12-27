@@ -16,6 +16,8 @@ import { WeightQuickAddModal } from '@/components/analytics/WeightQuickAddModal'
 import type { Meal } from '@/types'
 import { useToday } from '@/hooks/useToday'
 import { addDays, parseDateKey } from '@/utils/dates'
+import { showToast } from '@/components/ui/toastStore'
+import { deleteWithUndo } from '@/services/deleteWithUndo'
 
 const mealOrder = ['breakfast', 'lunch', 'dinner', 'snack'] as const
 
@@ -34,7 +36,6 @@ export function TodayPage() {
   // null follows today, also across midnight.
   const [pickedDate, setPickedDate] = useState<string | null>(null)
   const selectedDate = pickedDate ?? todayKey
-  const [successMessage, setSuccessMessage] = useState<string | null>(null)
   const [quickAddOpen, setQuickAddOpen] = useState(searchParams.get('weight') === 'quick-add')
 
   useEffect(() => {
@@ -103,12 +104,12 @@ export function TodayPage() {
 
   async function updateMeal(meal: Meal, patch: Partial<Meal>) {
     await db.meals.put({ ...meal, ...patch })
-    setSuccessMessage(t.today.mealUpdated)
+    showToast(t.today.mealUpdated)
   }
 
   async function handleDeleteMeal(mealId: string) {
-    await db.meals.delete(mealId)
-    setSuccessMessage(t.today.mealRemoved)
+    const meal = meals.find((entry) => entry.id === mealId)
+    if (meal) await deleteWithUndo(db.meals, meal, t.common.mealTypes[meal.mealType])
   }
 
   const renderHero = () => {
@@ -240,7 +241,6 @@ export function TodayPage() {
 
   return (
     <div className="space-y-4">
-      {successMessage ? <div className="rounded-xl border border-success/40 bg-success/10 px-3 py-2 text-sm text-ink-hi">{successMessage}</div> : null}
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <Button variant="ghost" size="icon" onClick={() => goToDay(-1)} aria-label={t.common.previousDay}>

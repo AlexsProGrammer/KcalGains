@@ -7,6 +7,9 @@ import { db } from '@/db'
 import { MealSchema } from '@/schemas/meal.schema'
 import type { Meal } from '@/types'
 import { useToday } from '@/hooks/useToday'
+import { showToast } from '@/components/ui/toastStore'
+import { deleteWithUndo } from '@/services/deleteWithUndo'
+import { useT } from '@/i18n'
 
 const MEAL_TYPES = ['breakfast', 'lunch', 'dinner', 'snack'] as const
 
@@ -17,10 +20,10 @@ type MealHistoryListProps = {
 const EMPTY_FORM = { date: '', mealType: 'breakfast' as Meal['mealType'], calories: '', protein: '', carbs: '', fat: '' }
 
 export function MealHistoryList({ viewMode }: MealHistoryListProps) {
+  const { t } = useT()
   const today = useToday()
   const [draft, setDraft] = useState(EMPTY_FORM)
   const [error, setError] = useState<string | null>(null)
-  const [successMessage, setSuccessMessage] = useState<string | null>(null)
   const meals = useLiveQuery(() => db.meals.orderBy('date').reverse().toArray(), [])
 
   const sortedMeals = useMemo(
@@ -46,7 +49,7 @@ export function MealHistoryList({ viewMode }: MealHistoryListProps) {
 
       await db.meals.put(parsed)
       setDraft(EMPTY_FORM)
-      setSuccessMessage('Meal added.')
+      showToast('Meal added.')
     } catch {
       setError('Enter valid meal totals in grams and macro values.')
     }
@@ -55,12 +58,11 @@ export function MealHistoryList({ viewMode }: MealHistoryListProps) {
   async function updateMeal(meal: Meal, patch: Partial<Meal>) {
     const next = MealSchema.parse({ ...meal, ...patch })
     await db.meals.put(next)
-    setSuccessMessage('Meal updated.')
+    showToast('Meal updated.')
   }
 
-  async function deleteMeal(id: string) {
-    await db.meals.delete(id)
-    setSuccessMessage('Meal removed.')
+  async function deleteMeal(meal: Meal) {
+    await deleteWithUndo(db.meals, meal, t.common.mealTypes[meal.mealType])
   }
 
   if (viewMode === 'graph') {
@@ -101,7 +103,6 @@ export function MealHistoryList({ viewMode }: MealHistoryListProps) {
         </div>
 
         {error ? <p className="text-sm text-red-400">{error}</p> : null}
-        {successMessage ? <p className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-200">{successMessage}</p> : null}
 
         <div className="space-y-3">
           {sortedMeals.length === 0 ? <p className="text-sm text-slate-500">No meals logged yet.</p> : null}
@@ -124,7 +125,7 @@ export function MealHistoryList({ viewMode }: MealHistoryListProps) {
                   </SelectInput>
                 </Field>
                 <div className="flex items-end">
-                  <Button type="button" variant="secondary" className="w-full" onClick={() => void deleteMeal(meal.id)}>
+                  <Button type="button" variant="secondary" className="w-full" onClick={() => void deleteMeal(meal)}>
                     Delete
                   </Button>
                 </div>

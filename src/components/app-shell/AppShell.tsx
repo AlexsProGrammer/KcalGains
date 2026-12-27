@@ -7,7 +7,11 @@ import { Button } from '@/components/ui/button'
 import { FoodDataNotice } from '@/components/food/FoodDataNotice'
 import { OnboardingPage } from '@/components/onboarding/OnboardingPage'
 import { clsx } from 'clsx'
+import { FloatingContext } from '@/components/app-shell/FloatingArea'
 import { QuickActionSheet } from '@/components/app-shell/QuickActionSheet'
+import { useDialogOpen } from '@/components/ui/dialog'
+import { Toaster } from '@/components/ui/toast'
+import { useInputFocused } from '@/hooks/useInputFocused'
 import { InstallBanner } from '@/components/pwa/InstallBanner'
 import { OfflineIndicator } from '@/components/pwa/OfflineIndicator'
 import { ReloadPrompt } from '@/components/pwa/ReloadPrompt'
@@ -42,6 +46,9 @@ export function AppShell() {
   const [quickActionOpen, setQuickActionOpen] = useState(false)
   const { settings, isLoading } = useSettings()
   const { isPersisted } = useStoragePersistence()
+  const [floatingArea, setFloatingArea] = useState<HTMLDivElement | null>(null)
+  const dialogOpen = useDialogOpen()
+  const inputFocused = useInputFocused()
   const { t } = useT()
   const reduceMotion = useReducedMotion()
   const today = useToday()
@@ -94,7 +101,10 @@ export function AppShell() {
     return t.nav.today
   }, [location.pathname, t])
 
+  const onMorePages = location.pathname.startsWith('/more')
+
   return (
+    <FloatingContext.Provider value={floatingArea}>
     <div className="min-h-screen bg-surface-0 text-ink-hi">
       <div>
         <div className="flex min-h-screen">
@@ -198,13 +208,24 @@ export function AppShell() {
               </div>
             </nav>
 
-            <Button
-              className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-4 z-40 h-14 w-14 rounded-full shadow-accent-glow lg:bottom-6"
-              onClick={() => setQuickActionOpen(true)}
-            >
-              <Plus className="h-5 w-5" />
-            </Button>
           </>
+        ) : null}
+      </div>
+
+      {/* Everything that floats above the page shares this one container, so nothing overlaps. */}
+      <div
+        ref={setFloatingArea}
+        className="pointer-events-none fixed inset-x-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-40 flex flex-col items-end gap-2 lg:bottom-6 lg:left-[19rem] [&>*]:pointer-events-auto"
+      >
+        <Toaster className="order-1 flex w-full max-w-sm list-none flex-col gap-2 empty:hidden" />
+        {!shouldShowOnboarding && !onMorePages ? (
+          <Button
+            className={clsx('order-5 h-14 w-14 rounded-full shadow-accent-glow', (dialogOpen || inputFocused) && 'invisible')}
+            onClick={() => setQuickActionOpen(true)}
+            aria-label={t.shell.quickActions}
+          >
+            <Plus className="h-5 w-5" aria-hidden="true" />
+          </Button>
         ) : null}
       </div>
 
@@ -215,5 +236,6 @@ export function AppShell() {
       <InstallBanner />
       <OfflineIndicator />
     </div>
+    </FloatingContext.Provider>
   )
 }

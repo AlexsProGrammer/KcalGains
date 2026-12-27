@@ -6,12 +6,14 @@ import { FoodSearchInput } from '@/components/food/FoodSearchInput'
 import { FoodSearchResults } from '@/components/food/FoodSearchResults'
 import { Alert } from '@/components/ui/alert'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
-import { deleteFood } from '@/db/foodRepository'
+import { db } from '@/db'
 import { useFoodSearch } from '@/hooks/useFoodSearch'
 import { useT } from '@/i18n'
 import { summarizeHidden } from '@/services/foodFilterService'
 import type { Food } from '@/types'
 import { foodName } from '@/utils/foodName'
+import { showToast } from '@/components/ui/toastStore'
+import { deleteWithUndo } from '@/services/deleteWithUndo'
 
 export function FoodManagement() {
   const { t, locale } = useT()
@@ -19,10 +21,9 @@ export function FoodManagement() {
   const [selectedFood, setSelectedFood] = useState<Food | null>(null)
   const [isScannerOpen, setIsScannerOpen] = useState(false)
   const [isCreating, setIsCreating] = useState(false)
-  const [message, setMessage] = useState<string | null>(null)
   const search = useFoodSearch(query)
 
-  const notify = (template: string, food: Food) => setMessage(template.replace('{name}', foodName(food, locale)))
+  const notify = (template: string, food: Food) => showToast(template.replace('{name}', foodName(food, locale)))
 
   const reasons = summarizeHidden(search.hidden)
     .map(({ key, count }) => {
@@ -44,9 +45,8 @@ export function FoodManagement() {
   }
 
   async function handleDeleteFood(food: Food) {
-    await deleteFood(food.id)
     setSelectedFood(null)
-    notify(t.food.deleted, food)
+    await deleteWithUndo(db.foods, food, foodName(food, locale))
   }
 
   return (
@@ -56,7 +56,7 @@ export function FoodManagement() {
         <CardContent>
           <FoodSearchInput
             query={query}
-            onQueryChange={(value) => { setQuery(value); setMessage(null) }}
+            onQueryChange={setQuery}
             onRemoteSearch={() => void search.searchRemote()}
             onScan={() => setIsScannerOpen(true)}
             isRemoteSearching={search.isRemoteSearching}
@@ -74,7 +74,6 @@ export function FoodManagement() {
           </div>
           {remoteMessage ? <Alert className="mt-4" variant="warning">{remoteMessage}</Alert> : null}
           {search.remoteResults.length > 0 ? <div className="mt-4"><p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">{t.food.resultsTitle}</p><FoodSearchResults foods={search.remoteResults} onSelect={setSelectedFood} onCache={(food) => void cacheRemoteFood(food)} /></div> : null}
-          {message ? <Alert className="mt-4" variant="success">{message}</Alert> : null}
           <div className="mt-5 border-t border-slate-800 pt-4">
             {!isCreating ? <button type="button" className="text-sm font-semibold text-accent-text hover:text-accent" onClick={() => setIsCreating(true)}>+ {t.common.addCustomFood}</button> : <CustomFoodForm onSaved={(food) => { setIsCreating(false); setSelectedFood(food); notify(t.food.saved, food) }} onCancel={() => setIsCreating(false)} />}
           </div>

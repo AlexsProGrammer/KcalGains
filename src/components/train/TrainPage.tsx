@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { Clock3, Dumbbell, Flame, TrendingUp } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
+import { StatCard } from '@/components/ui/stat-card'
 import { DailyModeSelector } from '@/components/train/DailyModeSelector'
 import { TrainingPlanGenerator } from '@/components/train/TrainingPlanGenerator'
 import { WorkoutLoggerCard } from '@/components/workout/WorkoutLoggerCard'
@@ -11,6 +12,7 @@ import { useT } from '@/i18n'
 import { WorkoutSchema } from '@/schemas/workout.schema'
 import type { Workout } from '@/types'
 import { parseDateKey, toDateKey } from '@/utils/dates'
+import { deleteWithUndo } from '@/services/deleteWithUndo'
 
 function normalizeWorkoutSets(workout: Record<string, any>) {
   const directSets = Array.isArray(workout?.sets) ? workout.sets : []
@@ -83,19 +85,10 @@ export function TrainPage() {
         </div>
       </div>
 
-      <div className="grid grid-cols-3 gap-2 sm:gap-3">
-        <Card className="min-w-0">
-          <CardHeader icon={<Dumbbell className="h-3.5 w-3.5" />} title={t.train.sessions} className="gap-1.5 px-3 pt-3 text-[9px] uppercase tracking-[0.12em] text-ink-low" />
-          <CardContent className="px-3 pb-3 pt-1 text-lg font-semibold text-ink-hi num">{summary.sessions}</CardContent>
-        </Card>
-        <Card className="min-w-0">
-          <CardHeader icon={<Flame className="h-3.5 w-3.5" />} title={t.train.volume} className="gap-1.5 px-3 pt-3 text-[9px] uppercase tracking-[0.12em] text-ink-low" />
-          <CardContent className="px-3 pb-3 pt-1 text-lg font-semibold text-ink-hi num">{summary.totalVolume}</CardContent>
-        </Card>
-        <Card className="min-w-0">
-          <CardHeader icon={<Clock3 className="h-3.5 w-3.5" />} title={t.train.sets} className="gap-1.5 px-3 pt-3 text-[9px] uppercase tracking-[0.12em] text-ink-low" />
-          <CardContent className="px-3 pb-3 pt-1 text-lg font-semibold text-ink-hi num">{summary.totalSets}</CardContent>
-        </Card>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3">
+        <StatCard icon={<Dumbbell />} label={t.train.sessions} value={summary.sessions} />
+        <StatCard icon={<Flame />} label={t.train.volume} value={summary.totalVolume} />
+        <StatCard icon={<Clock3 />} label={t.train.sets} value={summary.totalSets} />
       </div>
 
       <DailyModeSelector />
@@ -200,7 +193,7 @@ export function TrainPage() {
                             durationMinutes: String(workout.durationMinutes ?? ''),
                           })
                         }}>{t.train.edit}</Button>
-                        <Button type="button" variant="ghost" size="sm" onClick={() => void db.workouts.delete(workout.id)}>{t.train.delete}</Button>
+                        <Button type="button" variant="ghost" size="sm" onClick={() => void deleteWithUndo(db.workouts, workout, workout.title ?? t.train.workoutTitle)}>{t.train.delete}</Button>
                       </div>
                     </div>
                   )}

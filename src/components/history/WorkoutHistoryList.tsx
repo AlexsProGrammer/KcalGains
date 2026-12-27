@@ -7,6 +7,9 @@ import { db } from '@/db'
 import { ExerciseDefinitionSchema, WorkoutSchema } from '@/schemas/workout.schema'
 import type { Workout, ExerciseDefinition } from '@/types'
 import { useToday } from '@/hooks/useToday'
+import { showToast } from '@/components/ui/toastStore'
+import { deleteWithUndo } from '@/services/deleteWithUndo'
+import { useT } from '@/i18n'
 
 type WorkoutHistoryListProps = {
   viewMode: 'graph' | 'list'
@@ -19,10 +22,10 @@ const EMPTY_FORM: { date: string; type: Workout['type']; durationMinutes: string
 }
 
 export function WorkoutHistoryList({ viewMode }: WorkoutHistoryListProps) {
+  const { t } = useT()
   const today = useToday()
   const [draft, setDraft] = useState(EMPTY_FORM)
   const [error, setError] = useState<string | null>(null)
-  const [successMessage, setSuccessMessage] = useState<string | null>(null)
   const workouts = useLiveQuery(() => db.workouts.orderBy('date').reverse().toArray(), [])
   const exerciseTypes = useLiveQuery(() => db.exerciseDefinitions.toArray(), [], [])
 
@@ -47,7 +50,7 @@ export function WorkoutHistoryList({ viewMode }: WorkoutHistoryListProps) {
 
       await db.workouts.put(parsed)
       setDraft(EMPTY_FORM)
-      setSuccessMessage('Workout saved.')
+      showToast('Workout saved.')
     } catch {
       setError('Enter a valid date and workout type.')
     }
@@ -56,12 +59,11 @@ export function WorkoutHistoryList({ viewMode }: WorkoutHistoryListProps) {
   async function updateWorkout(workout: Workout, patch: Partial<Workout>) {
     const next = WorkoutSchema.parse({ ...workout, ...patch })
     await db.workouts.put(next)
-    setSuccessMessage('Workout updated.')
+    showToast('Workout updated.')
   }
 
-  async function deleteWorkout(id: string) {
-    await db.workouts.delete(id)
-    setSuccessMessage('Workout removed.')
+  async function deleteWorkout(workout: Workout) {
+    await deleteWithUndo(db.workouts, workout, workout.title ?? t.train.workoutTitle)
   }
 
   if (viewMode === 'graph') {
@@ -93,7 +95,6 @@ export function WorkoutHistoryList({ viewMode }: WorkoutHistoryListProps) {
         </Field>
 
         {error ? <p className="text-sm text-red-400">{error}</p> : null}
-        {successMessage ? <p className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-200">{successMessage}</p> : null}
 
         <div className="space-y-3">
           {sortedWorkouts.length === 0 ? <p className="text-sm text-slate-500">No workouts logged yet.</p> : null}
@@ -124,7 +125,7 @@ export function WorkoutHistoryList({ viewMode }: WorkoutHistoryListProps) {
                 </Field>
 
                 <div className="flex items-end">
-                  <Button type="button" variant="secondary" className="w-full" onClick={() => void deleteWorkout(workout.id)}>
+                  <Button type="button" variant="secondary" className="w-full" onClick={() => void deleteWorkout(workout)}>
                     Delete
                   </Button>
                 </div>

@@ -18,6 +18,7 @@ import { calculateMealMicrosFromItems, getMicronutrientProgress, MICRONUTRIENT_K
 import { mergePlannedMeals, planDay, readPersistedPlannerPlan, suggestMeal, writePersistedPlannerPlan, type MealType, type PlannedMeal } from '@/services/mealPlannerService'
 import { toDateKey } from '@/utils/dates'
 import { foodName } from '@/utils/foodName'
+import { showToast } from '@/components/ui/toastStore'
 
 const MEAL_TYPES: MealType[] = ['breakfast', 'lunch', 'dinner', 'snack']
 
@@ -36,7 +37,6 @@ export function AutoMealPlanner() {
   const [pantryFilter, setPantryFilter] = useState<PantryFilter>('all')
   const [mealType, setMealType] = useState<MealType>('lunch')
   const [plan, setPlan] = useState<PlannedMeal[]>(() => readPersistedPlannerPlan())
-  const [message, setMessage] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [expandedMeals, setExpandedMeals] = useState<Record<string, boolean>>({})
   const [budgetEnabled, setBudgetEnabled] = useState(true)
@@ -69,7 +69,6 @@ export function AutoMealPlanner() {
   const effectiveBudget = budgetEnabled ? budgetCap : undefined
 
   function reset(next: PlannedMeal[], emptyMessage: string) {
-    setMessage(null)
     if (next.length === 0) {
       setError(emptyMessage)
       setPlan([])
@@ -126,7 +125,7 @@ export function AutoMealPlanner() {
     }
 
     addFavoriteMeal(payload as never, `${planned.mealType} meal`)
-    setMessage(t.planner.saveToFavorites.replace('{mealType}', planned.mealType))
+    showToast(t.planner.saveToFavorites.replace('{mealType}', planned.mealType))
   }
 
   function loadMealIntoBalancer(planned: PlannedMeal) {
@@ -149,7 +148,7 @@ export function AutoMealPlanner() {
   async function logPlannedMeal(planned: PlannedMeal) {
     try {
       await commitBalancedMealToLog(planned.result, planned.mealType, toDateKey())
-      setMessage(t.planner.loggedMeal.replace('{mealType}', planned.mealType))
+      showToast(t.planner.loggedMeal.replace('{mealType}', planned.mealType))
     } catch {
       setError(t.planner.couldNotLog)
     }
@@ -159,7 +158,7 @@ export function AutoMealPlanner() {
     for (const planned of safePlan) {
       await commitBalancedMealToLog(planned.result, planned.mealType, toDateKey())
     }
-    setMessage(`Logged ${safePlan.length} meal${safePlan.length === 1 ? '' : 's'}.`)
+    showToast(`Logged ${safePlan.length} meal${safePlan.length === 1 ? '' : 's'}.`)
   }
 
   return (
@@ -233,7 +232,7 @@ export function AutoMealPlanner() {
         {hidden.length > 0 ? <p className="text-xs text-slate-500">{hiddenSummary(t, hidden)}</p> : null}
         {excludedMeals > 0 ? <Alert variant="warning">{t.planner.excludedMeals.replace('{count}', String(excludedMeals))}</Alert> : null}
         {error ? <Alert variant="warning">{error}</Alert> : null}
-        {message ? <Alert variant="success">{message}</Alert> : null}
+        
 
         {safePlan.map((planned) => {
           const mealFoods = planned.result.solution

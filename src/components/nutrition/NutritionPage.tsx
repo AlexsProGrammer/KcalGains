@@ -3,10 +3,10 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { CalendarRange, ChartColumn, Dumbbell, Plus, Star, Trash2, UtensilsCrossed } from 'lucide-react'
 import { BarcodeNutritionTab } from '@/components/nutrition/BarcodeNutritionTab'
-import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { SegmentedControl } from '@/components/ui/segmented'
+import { StatCard } from '@/components/ui/stat-card'
 import { db } from '@/db'
 import { AutoMealPlanner } from '@/components/planner/AutoMealPlanner'
 import { BalancerContainer } from '@/components/balancer/BalancerContainer'
@@ -17,10 +17,12 @@ import { MicronutrientRadar } from '@/components/nutrition/MicronutrientRadar'
 import { useDynamicTargets } from '@/hooks/useDynamicTargets'
 import { useProfile } from '@/hooks/useProfile'
 import { useT } from '@/i18n'
-import { addFavoriteMeal, readFavoriteMeals, removeFavoriteMeal } from '@/services/favoritesService'
+import { addFavoriteMeal, readFavoriteMeals, removeFavoriteMeal, writeFavoriteMeals } from '@/services/favoritesService'
 import type { Meal } from '@/types'
 import { useToday } from '@/hooks/useToday'
 import { toDateKey } from '@/utils/dates'
+import { showToast } from '@/components/ui/toastStore'
+import { deleteWithUndo } from '@/services/deleteWithUndo'
 
 function FavoritesTab() {
   const { t } = useT()
@@ -30,6 +32,22 @@ function FavoritesTab() {
   useEffect(() => {
     setFavorites(readFavoriteMeals())
   }, [])
+
+  async function remove(favorite: (typeof favorites)[number]) {
+    const index = favorites.findIndex((entry) => entry.id === favorite.id)
+    await deleteWithUndo({
+      delete: (id) => {
+        removeFavoriteMeal(id)
+        setFavorites(readFavoriteMeals())
+      },
+      put: (record) => {
+        const next = readFavoriteMeals()
+        next.splice(index, 0, record)
+        writeFavoriteMeals(next)
+        setFavorites(next)
+      },
+    }, favorite, favorite.label)
+  }
 
   function addToLog(favoriteMeal: (typeof favorites)[number]) {
     const savedMeal: Meal = {
@@ -73,7 +91,7 @@ function FavoritesTab() {
                 <div className="text-sm font-medium capitalize text-ink-hi">{favorite.label}</div>
                 <div className="mt-1 text-[11px] text-ink-mid">{favorite.mealType} • {favorite.totalCalories} kcal</div>
               </div>
-              <button type="button" className="text-xs text-ink-mid hover:text-danger" onClick={() => { removeFavoriteMeal(favorite.id); setFavorites(readFavoriteMeals()) }}>{t.nutrition.remove}</button>
+              <button type="button" className="text-xs text-ink-mid hover:text-danger" onClick={() => void remove(favorite)}>{t.nutrition.remove}</button>
             </div>
             <div className="mt-3 flex flex-wrap gap-2">
               <Button type="button" size="sm" onClick={() => useInBalancer(favorite)}>{t.nutrition.useInBalancer}</Button>
@@ -93,7 +111,6 @@ export function NutritionPage() {
   const today = useToday()
   const { targets } = useDynamicTargets(today)
   const { profile } = useProfile()
-  const [successMessage, setSuccessMessage] = useState<string | null>(null)
   const [mealEditorOpen, setMealEditorOpen] = useState(false)
   const [selectedMeal, setSelectedMeal] = useState<Meal | null>(null)
 
@@ -129,7 +146,7 @@ export function NutritionPage() {
 
   async function updateMeal(meal: Meal, patch: Partial<Meal>) {
     await db.meals.put({ ...meal, ...patch })
-    setSuccessMessage(t.nutrition.mealUpdated)
+    showToast(t.nutrition.mealUpdated)
   }
 
   function openAddMeal() {
@@ -143,13 +160,13 @@ export function NutritionPage() {
   }
 
   async function handleDeleteMeal(mealId: string) {
-    await db.meals.delete(mealId)
-    setSuccessMessage(t.nutrition.mealRemoved)
+    const meal = meals.find((entry) => entry.id === mealId)
+    if (meal) await deleteWithUndo(db.meals, meal, t.common.mealTypes[meal.mealType])
   }
 
   function handleFavoriteMeal(meal: Meal) {
     addFavoriteMeal(meal, `${meal.mealType} meal`)
-    setSuccessMessage(t.nutrition.savedFavorite)
+    showToast(t.nutrition.savedFavorite)
   }
 
   function handleUseInBalancer(meal: Meal) {
@@ -170,37 +187,11 @@ export function NutritionPage() {
         <SegmentedControl value={activeTab} onValueChange={handleTabChange} items={tabs} />
       </div>
 
-      {successMessage ? <Alert variant="success">{successMessage}</Alert> : null}
-
-      <div className="grid grid-cols-4 gap-2 sm:gap-3">
-        <Card className="min-w-0">
-          <CardHeader icon={<UtensilsCrossed className="h-3.5 w-3.5" />} title={t.common.calories} className="gap-1.5 px-3 pt-3 text-[9px] uppercase tracking-[0.12em] text-ink-low" />
-          <CardContent className="px-3 pb-3 pt-1 text-base font-semibold text-ink-hi num sm:text-lg">
-            {formatMacro(totals.calories)}
-            <span className="ml-1 text-[11px] text-ink-mid">/ {targets.calories}</span>
-          </CardContent>
-        </Card>
-        <Card className="min-w-0">
-          <CardHeader icon={<ChartColumn className="h-3.5 w-3.5" />} title={t.common.protein} className="gap-1.5 px-3 pt-3 text-[9px] uppercase tracking-[0.12em] text-ink-low" />
-          <CardContent className="px-3 pb-3 pt-1 text-base font-semibold text-ink-hi num sm:text-lg">
-            {formatMacro(totals.protein)}
-            <span className="ml-1 text-[11px] text-ink-mid">g</span>
-          </CardContent>
-        </Card>
-        <Card className="min-w-0">
-          <CardHeader icon={<CalendarRange className="h-3.5 w-3.5" />} title={t.common.carbs} className="gap-1.5 px-3 pt-3 text-[9px] uppercase tracking-[0.12em] text-ink-low" />
-          <CardContent className="px-3 pb-3 pt-1 text-base font-semibold text-ink-hi num sm:text-lg">
-            {formatMacro(totals.carbs)}
-            <span className="ml-1 text-[11px] text-ink-mid">g</span>
-          </CardContent>
-        </Card>
-        <Card className="min-w-0">
-          <CardHeader icon={<Dumbbell className="h-3.5 w-3.5" />} title={t.common.fat} className="gap-1.5 px-3 pt-3 text-[9px] uppercase tracking-[0.12em] text-ink-low" />
-          <CardContent className="px-3 pb-3 pt-1 text-base font-semibold text-ink-hi num sm:text-lg">
-            {formatMacro(totals.fat)}
-            <span className="ml-1 text-[11px] text-ink-mid">g</span>
-          </CardContent>
-        </Card>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
+        <StatCard icon={<UtensilsCrossed />} label={t.common.calories} value={<>{formatMacro(totals.calories)}<span className="ml-1 text-[11px] text-ink-mid">/ {targets.calories}</span></>} />
+        {([[t.common.protein, totals.protein, ChartColumn], [t.common.carbs, totals.carbs, CalendarRange], [t.common.fat, totals.fat, Dumbbell]] as const).map(([label, total, Icon]) => (
+          <StatCard key={label} icon={<Icon />} label={label} value={<>{formatMacro(total)}<span className="ml-1 text-[11px] text-ink-mid">g</span></>} />
+        ))}
       </div>
 
       {activeTab === 'log' ? (
@@ -253,7 +244,7 @@ export function NutritionPage() {
           setSelectedMeal(null)
         }}
         onSaved={(message) => {
-          setSuccessMessage(message)
+          showToast(message)
           setMealEditorOpen(false)
           setSelectedMeal(null)
         }}

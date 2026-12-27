@@ -7,6 +7,9 @@ import { db } from '@/db'
 import { WeightEntrySchema } from '@/schemas/weightLog.schema'
 import type { WeightEntry } from '@/types'
 import { useToday } from '@/hooks/useToday'
+import { showToast } from '@/components/ui/toastStore'
+import { deleteWithUndo } from '@/services/deleteWithUndo'
+import { useT } from '@/i18n'
 
 type WeightHistoryListProps = {
   viewMode: 'graph' | 'list'
@@ -15,10 +18,10 @@ type WeightHistoryListProps = {
 const EMPTY_FORM = { date: '', weightKg: '', note: '' }
 
 export function WeightHistoryList({ viewMode }: WeightHistoryListProps) {
+  const { t } = useT()
   const today = useToday()
   const [draft, setDraft] = useState(EMPTY_FORM)
   const [error, setError] = useState<string | null>(null)
-  const [successMessage, setSuccessMessage] = useState<string | null>(null)
   const entries = useLiveQuery(() => db.weightLogs.orderBy('date').reverse().toArray(), [])
 
   const sortedEntries = useMemo(
@@ -41,7 +44,7 @@ export function WeightHistoryList({ viewMode }: WeightHistoryListProps) {
 
       await db.weightLogs.put(parsed)
       setDraft(EMPTY_FORM)
-      setSuccessMessage('Weight logged.')
+      showToast('Weight logged.')
     } catch {
       setError('Use a valid date and a weight between 30 and 350 kg.')
     }
@@ -56,12 +59,11 @@ export function WeightHistoryList({ viewMode }: WeightHistoryListProps) {
       note: nextNote.trim() || undefined,
     })
     await db.weightLogs.put(parsed)
-    setSuccessMessage('Weight updated.')
+    showToast('Weight updated.')
   }
 
-  async function deleteEntry(id: string) {
-    await db.weightLogs.delete(id)
-    setSuccessMessage('Weight entry removed.')
+  async function deleteEntry(entry: WeightEntry) {
+    await deleteWithUndo(db.weightLogs, entry, `${entry.weightKg} kg (${entry.date})`)
   }
 
   if (viewMode === 'graph') {
@@ -85,7 +87,6 @@ export function WeightHistoryList({ viewMode }: WeightHistoryListProps) {
         </form>
 
         {error ? <p className="text-sm text-red-400">{error}</p> : null}
-        {successMessage ? <p className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-200">{successMessage}</p> : null}
 
         <div className="space-y-3">
           {sortedEntries.length === 0 ? <p className="text-sm text-slate-500">No weight entries yet.</p> : null}
@@ -107,7 +108,7 @@ export function WeightHistoryList({ viewMode }: WeightHistoryListProps) {
                 </Field>
 
                 <div className="flex items-end">
-                  <Button type="button" variant="secondary" className="w-full" onClick={() => void deleteEntry(entry.id)}>
+                  <Button type="button" variant="secondary" className="w-full" onClick={() => void deleteEntry(entry)}>
                     Delete
                   </Button>
                 </div>

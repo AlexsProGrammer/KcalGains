@@ -11,6 +11,7 @@ import { useT } from '@/i18n'
 import { resolveBarcode } from '@/services/barcodeScannerService'
 import { formatMicronutrient, MICRONUTRIENT_KEYS } from '@/services/micronutrientTargetService'
 import type { Food } from '@/types'
+import { showToast } from '@/components/ui/toastStore'
 
 export function BarcodeNutritionTab() {
   const { t } = useT()
@@ -18,7 +19,6 @@ export function BarcodeNutritionTab() {
   const [resolvedFood, setResolvedFood] = useState<Food | null>(null)
   const [scannerOpen, setScannerOpen] = useState(false)
   const [isEditing, setIsEditing] = useState(false)
-  const [status, setStatus] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [isLookingUp, setIsLookingUp] = useState(false)
 
@@ -26,7 +26,6 @@ export function BarcodeNutritionTab() {
     const barcode = value.trim()
     if (!barcode) return
 
-    setStatus(null)
     setError(null)
     setIsLookingUp(true)
 
@@ -49,7 +48,7 @@ export function BarcodeNutritionTab() {
     if (!resolvedFood) return
     const existing = resolvedFood.barcode ? await db.foods.where('barcode').equals(resolvedFood.barcode).first() : null
     if (existing) {
-      setStatus(t.barcode.alreadyExists.replace('{name}', resolvedFood.name))
+      showToast(t.barcode.alreadyExists.replace('{name}', resolvedFood.name))
       return
     }
 
@@ -60,7 +59,7 @@ export function BarcodeNutritionTab() {
         source: resolvedFood.source ?? 'barcode',
         barcode: resolvedFood.barcode ?? 'manual',
       })
-      setStatus(t.barcode.added.replace('{name}', resolvedFood.name))
+      showToast(t.barcode.added.replace('{name}', resolvedFood.name))
     } catch {
       setError(t.barcode.addError)
     }
@@ -95,7 +94,6 @@ export function BarcodeNutritionTab() {
         </div>
 
         {error ? <Alert variant="error">{error}</Alert> : null}
-        {status ? <Alert variant="success">{status}</Alert> : null}
 
         {resolvedFood && !isEditing ? (
           <div className="space-y-4">
@@ -149,7 +147,7 @@ export function BarcodeNutritionTab() {
             onSaved={(food) => {
               setResolvedFood(food)
               setIsEditing(false)
-              setStatus(`${food.name} was updated.`)
+              showToast(`${food.name} was updated.`)
             }}
             onCancel={() => setIsEditing(false)}
           />
@@ -168,7 +166,7 @@ export function BarcodeNutritionTab() {
         onFoodResolved={(food) => {
           setResolvedFood(food)
           setScannerOpen(false)
-          setStatus(t.barcode.resolved.replace('{name}', food.name))
+          showToast(t.barcode.resolved.replace('{name}', food.name))
         }}
       />
     </Card>

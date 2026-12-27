@@ -9,6 +9,7 @@ import { MICRONUTRIENT_KEYS, createEmptyMicronutrientTotals, mergeMicronutrientT
 import { normalizeFoodMicros } from '@/schemas/food.schema'
 import type { Food, Meal, MealItem } from '@/types'
 import { toDateKey } from '@/utils/dates'
+import { Dialog, DialogClose } from '@/components/ui/dialog'
 
 type DraftItem = {
   foodId: string
@@ -79,9 +80,12 @@ export function MealQuickEditorModal({ open, meal, date, onClose, onSaved }: Mea
   const { t, locale } = useT()
   const foods = useLiveQuery(() => db.foods.orderBy('name').toArray(), [], []) as Food[] | undefined
   const [draft, setDraft] = useState(() => createDraftFromMeal(meal, date))
+  const [initial, setInitial] = useState(draft)
 
   useEffect(() => {
-    setDraft(createDraftFromMeal(meal, date))
+    const next = createDraftFromMeal(meal, date)
+    setDraft(next)
+    setInitial(next)
   }, [meal, date, open])
 
   const foodOptions = useMemo(
@@ -210,28 +214,30 @@ export function MealQuickEditorModal({ open, meal, date, onClose, onSaved }: Mea
 
     if (meal) {
       await db.meals.put(nextMeal)
-      onSaved?.('Meal updated.')
+      onSaved?.(t.common.mealSaved)
     } else {
       await db.meals.add(nextMeal)
-      onSaved?.('Meal added to today\'s log.')
+      onSaved?.(t.common.mealSaved)
     }
 
     onClose()
   }
 
-  if (!open) return null
-
   return (
-    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-surface-0/70 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Meal editor">
-      <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-line bg-surface-1 p-4 shadow-2xl">
-        <div className="mb-4 flex items-center justify-between gap-3">
-          <div>
-            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-accent-text">Meal</p>
-            <h3 className="text-lg font-semibold text-ink-hi">{meal ? 'Meal details' : 'Add meal'}</h3>
-          </div>
-          <Button type="button" variant="ghost" size="icon" onClick={onClose} aria-label="Close meal editor">×</Button>
-        </div>
-
+    <Dialog
+      open={open}
+      onClose={onClose}
+      size="xl"
+      eyebrow="Meal"
+      title={meal ? 'Meal details' : 'Add meal'}
+      dirty={JSON.stringify(draft) !== JSON.stringify(initial)}
+      footer={
+        <>
+          <DialogClose asChild><Button type="button" variant="secondary">{t.common.close}</Button></DialogClose>
+          <Button type="button" onClick={() => void saveMeal()}>Save meal</Button>
+        </>
+      }
+    >
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="text-[10px] uppercase tracking-[0.12em] text-ink-low">
             Date
@@ -325,12 +331,6 @@ export function MealQuickEditorModal({ open, meal, date, onClose, onSaved }: Mea
             ))}
           </div>
         </div>
-
-        <div className="mt-5 flex justify-end gap-2">
-          <Button type="button" variant="secondary" onClick={onClose}>Close</Button>
-          <Button type="button" onClick={() => void saveMeal()}>Save meal</Button>
-        </div>
-      </div>
-    </div>
+    </Dialog>
   )
 }

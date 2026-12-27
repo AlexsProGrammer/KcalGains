@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { createFood, getFoodById, updateFood } from '@/db/foodRepository'
@@ -10,6 +10,9 @@ type CustomFoodFormProps = {
   initialFood?: Food
   onSaved: (food: Food) => void
   onCancel?: () => void
+  onDirtyChange?: (dirty: boolean) => void
+  /** Keeps Save visible while a surrounding dialog scrolls. */
+  stickyActions?: boolean
 }
 
 type FormValues = {
@@ -90,9 +93,11 @@ function valuesFromFood(food?: Food): FormValues {
   }
 }
 
-export function CustomFoodForm({ initialFood, onSaved, onCancel }: CustomFoodFormProps) {
+export function CustomFoodForm({ initialFood, onSaved, onCancel, onDirtyChange, stickyActions }: CustomFoodFormProps) {
   const { t } = useT()
   const [values, setValues] = useState(() => valuesFromFood(initialFood))
+  const [initialValues] = useState(() => JSON.stringify(values))
+  useEffect(() => onDirtyChange?.(JSON.stringify(values) !== initialValues), [values])
   const [isAdvancedOpen, setIsAdvancedOpen] = useState(Boolean(initialFood?.micros && Object.keys(initialFood.micros).length > 0))
   const [error, setError] = useState<string | null>(null)
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<keyof FormValues, string>>>({})
@@ -261,7 +266,7 @@ export function CustomFoodForm({ initialFood, onSaved, onCancel }: CustomFoodFor
       </div>
       {caloriesMismatch ? <p className="text-xs text-amber-300">{t.food.macroHint.replace('{calories}', macroCalories.toFixed(0))}</p> : null}
       {error ? <Alert variant="error">{error}</Alert> : null}
-      <div className="flex gap-2">
+      <div className={stickyActions ? 'sticky -bottom-4 -mx-4 -mb-4 flex gap-2 border-t border-line bg-surface-1 px-4 py-3 sm:-mx-5 sm:px-5' : 'flex gap-2'}>
         <Button type="submit">{initialFood ? t.food.saveChanges : t.food.addToLocalLibrary}</Button>
         {onCancel ? <Button type="button" variant="ghost" onClick={onCancel}>{t.common.cancel}</Button> : null}
       </div>

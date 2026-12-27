@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.7.8 – 2026-12-27
+
+### Fixed
+- Pages are no longer wider than a phone screen. The tab bar scrolls by itself, so "Save meal" can be reached without zooming.
+- The rest timer, install banner, offline message and + button no longer cover each other.
+- The training plan selector is wide enough to read.
+- The barcode scanner stops the camera however you close it.
+
+### Added
+- Deleting a food, meal, workout, exercise, weight entry, training plan, preset or favourite can be undone for 6 seconds.
+- The rest timer can be stopped or extended by 30 seconds.
+
+### Changed
+- All dialogs behave the same: a sheet from the bottom on phones, Save and Close always visible, Escape closes, and they ask before discarding changes.
+- Deleting a food no longer asks first; use "Undo".
+- Removing a training preset is saved at once, together with any other preset changes you had not saved yet.
+- "Saved" messages appear at the bottom of the screen.
+- The + button is hidden on the More pages, while a dialog is open and while you type.
+- Number cards use two columns on phones.
+
 ## 0.7.7 – 2026-12-27
 
 ### Fixed

@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { CalendarRange, Check, Pencil, Plus, RotateCcw, Save, Trash2 } from 'lucide-react'
-import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Field, SelectInput, TextInput } from '@/components/ui/field'
@@ -14,6 +13,8 @@ import { TrainingPlanSchema } from '@/schemas/trainingPlan.schema'
 import type { TrainingDayContext, TrainingPlan, WorkoutLog } from '@/types'
 import { useToday } from '@/hooks/useToday'
 import { addDays, getWeekStart, toDateKey } from '@/utils/dates'
+import { showToast } from '@/components/ui/toastStore'
+import { deleteWithUndo } from '@/services/deleteWithUndo'
 
 const DAY_LABELS = {
   monday: 'Monday',
@@ -234,7 +235,6 @@ export function TrainingPlanGenerator() {
   const [draftPlan, setDraftPlan] = useState<TrainingPlan | null>(null)
   const [selectedDayId, setSelectedDayId] = useState<string | null>(null)
   const [isEditing, setIsEditing] = useState(false)
-  const [message, setMessage] = useState<string | null>(null)
   const defaultSeedRef = useRef(false)
   const wasEditingRef = useRef(false)
 
@@ -318,7 +318,7 @@ export function TrainingPlanGenerator() {
     await db.trainingPlans.put(parsed)
     await syncTrainingPlanContexts(parsed)
     setDraftPlan(parsed)
-    setMessage(t.train.profileSaved)
+    showToast(t.train.profileSaved)
   }
 
   async function addNewPlan() {
@@ -330,7 +330,7 @@ export function TrainingPlanGenerator() {
     setSelectedPlanId(next.id)
     setDraftPlan(next)
     await db.trainingPlans.put(next)
-    setMessage(t.train.newProfileCreated)
+    showToast(t.train.newProfileCreated)
   }
 
   function addExerciseToDay(dayId: string, exerciseId: string) {
@@ -395,15 +395,16 @@ export function TrainingPlanGenerator() {
     setSelectedPlanId(duplicate.id)
     setDraftPlan(duplicate)
     await db.trainingPlans.put(duplicate)
-    setMessage(t.train.profileDuplicated)
+    showToast(t.train.profileDuplicated)
   }
 
   async function removePlan(planId: string) {
     if (!planId) return
-    await db.trainingPlans.delete(planId)
+    const plan = normalizedPlans.find((entry) => entry.id === planId)
+    if (!plan) return
+    await deleteWithUndo(db.trainingPlans, plan, plan.title)
     setSelectedPlanId('')
     setDraftPlan(null)
-    setMessage(t.train.profileDeleted)
   }
 
   async function toggleDayCompletion(dayId: string) {
@@ -413,7 +414,7 @@ export function TrainingPlanGenerator() {
     const next = { ...draftPlan, completedDayIds }
     setDraftPlan(next)
     await db.trainingPlans.put(next)
-    setMessage(isCompleted ? t.train.dayUnchecked : t.train.dayComplete)
+    showToast(isCompleted ? t.train.dayUnchecked : t.train.dayComplete)
   }
 
   function resetPlanCompletion() {
@@ -421,7 +422,7 @@ export function TrainingPlanGenerator() {
     const next = { ...draftPlan, completedDayIds: [] }
     setDraftPlan(next)
     void db.trainingPlans.put(next)
-    setMessage(t.train.profileReset)
+    showToast(t.train.profileReset)
   }
 
   async function saveCurrentPlan() {
@@ -455,12 +456,12 @@ export function TrainingPlanGenerator() {
     }
     logger.updateWorkout(finalWorkout)
     setSelectedDayId(day.id)
-    setMessage(t.train.addedToWorkout.replace('{label}', weekdayLabel(t, day.dayKey)))
+    showToast(t.train.addedToWorkout.replace('{label}', weekdayLabel(t, day.dayKey)))
   }
 
   async function finishDayWorkoutLogger(day: TrainingPlan['days'][number]) {
     if (day.exercises.length === 0) {
-      setMessage(t.train.noExercisesToLog.replace('{label}', weekdayLabel(t, day.dayKey)))
+      showToast(t.train.noExercisesToLog.replace('{label}', weekdayLabel(t, day.dayKey)))
       return
     }
 
@@ -476,7 +477,7 @@ export function TrainingPlanGenerator() {
 
     await saveWorkoutLog(finalWorkout)
     setSelectedDayId(day.id)
-    setMessage(t.train.savedAsWorkout.replace('{label}', weekdayLabel(t, day.dayKey)))
+    showToast(t.train.savedAsWorkout.replace('{label}', weekdayLabel(t, day.dayKey)))
   }
 
   async function setDayAsToday(day: TrainingPlan['days'][number]) {
@@ -490,7 +491,7 @@ export function TrainingPlanGenerator() {
       seasonPhase: day.trainingMode === 'rest' ? 'recovery' : 'offseason',
       createdAt: new Date().toISOString(),
     })
-    setMessage(t.train.activeModeToday.replace('{label}', weekdayLabel(t, day.dayKey)))
+    showToast(t.train.activeModeToday.replace('{label}', weekdayLabel(t, day.dayKey)))
   }
 
   return (
@@ -498,8 +499,8 @@ export function TrainingPlanGenerator() {
       <CardHeader icon={<CalendarRange />} title={t.train.manualProfiles} />
       <CardContent className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex min-w-0 flex-1 items-center gap-3">
-            <SelectInput value={selectedPlan?.id ?? ''} onChange={(event) => setSelectedPlanId(event.target.value)} className="max-w-xs">
+          <div className="w-full">
+            <SelectInput value={selectedPlan?.id ?? ''} onChange={(event) => setSelectedPlanId(event.target.value)} aria-label={t.train.manualProfiles} className="w-full">
               {(normalizedPlans ?? []).map((plan) => (
                 <option key={plan.id} value={plan.id}>{plan.title}</option>
               ))}
@@ -716,7 +717,6 @@ export function TrainingPlanGenerator() {
           </div>
         )}
 
-        {message ? <Alert variant="info">{message}</Alert> : null}
       </CardContent>
     </Card>
   )
