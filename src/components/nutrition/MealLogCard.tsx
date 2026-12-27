@@ -4,6 +4,7 @@ import { ArrowRight, Pencil, Star, Trash2 } from 'lucide-react'
 import { db } from '@/db'
 import { MealMicronutrientSummary } from '@/components/nutrition/MealMicronutrientSummary'
 import { useT } from '@/i18n'
+import { foodName } from '@/utils/foodName'
 import type { Food, Meal, Profile } from '@/types'
 
 type MealLogCardProps = {
@@ -16,7 +17,7 @@ type MealLogCardProps = {
 }
 
 export function MealLogCard({ meal, profile, onEdit, onDelete, onFavorite, onUseInBalancer }: MealLogCardProps) {
-  const { t } = useT()
+  const { t, locale } = useT()
   const [itemsOpen, setItemsOpen] = useState(false)
 
   const foodIds = useMemo(() => [...new Set(meal.items.map((item) => item.foodId))], [meal.items])
@@ -96,7 +97,7 @@ export function MealLogCard({ meal, profile, onEdit, onDelete, onFavorite, onUse
               return (
                 <div key={`${item.foodId}-${index}`} className="rounded-md border border-line bg-surface-0 p-2">
                   <div className="flex items-center justify-between gap-3">
-                    <span className="text-sm font-medium text-ink-hi">{food?.name ?? item.foodId}</span>
+                    <span className="text-sm font-medium text-ink-hi">{food ? foodName(food, locale) : item.foodId}</span>
                     <span className="num text-[11px] text-ink-mid">{Number(item.amountInGrams).toFixed(2)}g</span>
                   </div>
                   <div className="mt-2 grid gap-1 text-[11px] text-ink-mid sm:grid-cols-4">

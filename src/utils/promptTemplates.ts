@@ -44,11 +44,11 @@ export const AI_BACKUP_PAYLOAD_CONTRACT = {
     {
       id: 'string (stable unique id, reuse the same id for the same food)',
       name: 'string',
-      servingSize: 'number (grams the macros below refer to, usually 100)',
-      calories: 'number',
-      protein: 'number',
-      carbs: 'number',
-      fat: 'number',
+      servingSize: 'number (usual portion in grams; the macros below are per 100 g)',
+      calories: 'number (per 100 g)',
+      protein: 'number (per 100 g)',
+      carbs: 'number (per 100 g)',
+      fat: 'number (per 100 g)',
       fiber: 'number',
       isCustom: 'boolean',
       createdAt: 'string (ISO 8601 datetime)',
@@ -96,7 +96,7 @@ ${notes}
 """
 
 Rules:
-- Create one entry in "foods" per distinct ingredient, with macros per "servingSize" grams (use 100 unless the log states otherwise).
+- Create one entry in "foods" per distinct ingredient, with all nutrition values per 100 g. "servingSize" is only the usual portion (use 100 if unknown).
 - Reuse the same food "id" whenever the same ingredient appears again; never duplicate a food.
 - Every meal item's "foodId" must match an id present in "foods".
 - Scale each item's calories, protein, carbs and fat to its "amountInGrams".

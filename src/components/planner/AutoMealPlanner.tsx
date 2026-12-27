@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { CalendarRange, ChefHat, Lock, Plus, RefreshCw, Star, Unlock, WandSparkles } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { hiddenSummary } from '@/components/food/hiddenSummary'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { useT } from '@/i18n'
@@ -16,13 +17,14 @@ import { filterFoodsByProfile } from '@/services/foodFilterService'
 import { calculateMealMicrosFromItems, getMicronutrientProgress, MICRONUTRIENT_KEYS, resolveMicronutrientTargets } from '@/services/micronutrientTargetService'
 import { mergePlannedMeals, planDay, readPersistedPlannerPlan, suggestMeal, writePersistedPlannerPlan, type MealType, type PlannedMeal } from '@/services/mealPlannerService'
 import { toDateKey } from '@/utils/dates'
+import { foodName } from '@/utils/foodName'
 
 const MEAL_TYPES: MealType[] = ['breakfast', 'lunch', 'dinner', 'snack']
 
 type PantryFilter = 'all' | 'custom'
 
 export function AutoMealPlanner() {
-  const { t } = useT()
+  const { t, locale } = useT()
   const PANTRY_FILTERS = [
     { value: 'all', label: t.common.wholeLibrary },
     { value: 'custom', label: t.common.myPantry },
@@ -43,17 +45,19 @@ export function AutoMealPlanner() {
     writePersistedPlannerPlan(plan)
   }, [plan])
 
-  const foods = useMemo(() => {
-    const pool = (pantryFilter === 'custom' ? allFoods.filter((food) => food.isCustom) : allFoods)
-    const filtered = filterFoodsByProfile(pool, profile)
-    return filtered.filtered
-  }, [allFoods, pantryFilter, profile])
+  const pool = useMemo(
+    () => (pantryFilter === 'custom' ? allFoods.filter((food) => food.isCustom) : allFoods),
+    [allFoods, pantryFilter],
+  )
+  const { filtered: foods, hidden } = useMemo(() => filterFoodsByProfile(pool, profile), [pool, profile])
+  const foodNames = useMemo(() => new Map(allFoods.map((food) => [food.id, foodName(food, locale)])), [allFoods, locale])
 
-  const foodNames = useMemo(() => new Map(allFoods.map((food) => [food.id, food.name])), [allFoods])
-  const hiddenFoodsCount = useMemo(() => {
-    const pool = pantryFilter === 'custom' ? allFoods.filter((food) => food.isCustom) : allFoods
-    return filterFoodsByProfile(pool, profile).hiddenCount
-  }, [allFoods, pantryFilter, profile])
+  // A saved plan may predate the current allergies, so it is checked again.
+  const safePlan = useMemo(() => {
+    const safe = new Set(filterFoodsByProfile(allFoods, profile).filtered.map((food) => food.id))
+    return plan.filter((meal) => meal.result.solution.every((item) => item.grams <= 0 || safe.has(item.foodId)))
+  }, [allFoods, plan, profile])
+  const excludedMeals = allFoods.length > 0 ? plan.length - safePlan.length : 0
 
   const dailyTargets = {
     calories: targets.calories,
@@ -82,13 +86,13 @@ export function AutoMealPlanner() {
       return
     }
 
-    const merged = mergePlannedMeals(plan, [{ ...suggestion, locked: false }])
+    const merged = mergePlannedMeals(safePlan, [{ ...suggestion, locked: false }])
     reset(merged, 'Not enough foods to build a meal. Add more to your library.')
   }
 
   function handlePlanDay() {
     const result = planDay(foods, dailyTargets, ['breakfast', 'lunch', 'dinner', 'snack'], Math.random, effectiveBudget)
-    const merged = mergePlannedMeals(plan, result.meals)
+    const merged = mergePlannedMeals(safePlan, result.meals)
     reset(merged, 'Not enough foods to plan a day. Add more to your library.')
   }
 
@@ -152,10 +156,10 @@ export function AutoMealPlanner() {
   }
 
   async function logAll() {
-    for (const planned of plan) {
+    for (const planned of safePlan) {
       await commitBalancedMealToLog(planned.result, planned.mealType, toDateKey())
     }
-    setMessage(`Logged ${plan.length} meal${plan.length === 1 ? '' : 's'}.`)
+    setMessage(`Logged ${safePlan.length} meal${safePlan.length === 1 ? '' : 's'}.`)
   }
 
   return (
@@ -213,12 +217,12 @@ export function AutoMealPlanner() {
             <CalendarRange className="mr-2 h-4 w-4" />
             {t.common.planDay}
           </Button>
-          {plan.length > 0 ? (
+          {safePlan.length > 0 ? (
             <Button
               type="button"
               size="sm"
               variant="ghost"
-              onClick={() => (plan.length > 1 ? handlePlanDay() : handleSuggest())}
+              onClick={() => (safePlan.length > 1 ? handlePlanDay() : handleSuggest())}
             >
               <RefreshCw className="mr-2 h-4 w-4" />
               {t.common.regenerate}
@@ -226,11 +230,12 @@ export function AutoMealPlanner() {
           ) : null}
         </div>
 
-        {hiddenFoodsCount > 0 ? <p className="text-xs text-slate-500">{t.planner.hiddenFoods.replace('{count}', String(hiddenFoodsCount))}</p> : null}
+        {hidden.length > 0 ? <p className="text-xs text-slate-500">{hiddenSummary(t, hidden)}</p> : null}
+        {excludedMeals > 0 ? <Alert variant="warning">{t.planner.excludedMeals.replace('{count}', String(excludedMeals))}</Alert> : null}
         {error ? <Alert variant="warning">{error}</Alert> : null}
         {message ? <Alert variant="success">{message}</Alert> : null}
 
-        {plan.map((planned) => {
+        {safePlan.map((planned) => {
           const mealFoods = planned.result.solution
             .map((item) => ({ foodId: item.foodId, grams: item.grams, food: allFoods.find((food) => food.id === item.foodId) }))
             .filter((entry) => entry.food)
@@ -273,7 +278,7 @@ export function AutoMealPlanner() {
               <div className="mt-2 space-y-1 rounded-md border border-slate-800 bg-slate-950/60 p-2 text-[11px] text-slate-300">
                 <div className="flex items-center justify-between"><span>{t.common.price}</span><strong className="text-emerald-300">€{planned.result.totalCost.toFixed(2)}</strong></div>
                 <div className="flex items-center justify-between"><span>{t.common.budget}</span><strong>{`€${planned.result.totalCost.toFixed(2)} / €${budgetCap.toFixed(2)}`}</strong></div>
-                <div className="flex items-center justify-between"><span>{t.common.allergens}</span><span className="text-right text-amber-300">{allergens.length > 0 ? allergens.join(', ') : t.common.none}</span></div>
+                <div className="flex items-center justify-between"><span>{t.common.allergens}</span><span className="text-right text-amber-300">{allergens.length > 0 ? allergens.map((tag) => t.allergen[tag]).join(', ') : t.common.none}</span></div>
               </div>
 
               <p className="mt-2 text-xs text-slate-500">
@@ -321,10 +326,10 @@ export function AutoMealPlanner() {
           )
         })}
 
-        {plan.length > 1 ? (
+        {safePlan.length > 1 ? (
           <Button type="button" size="sm" onClick={() => void logAll()}>
             <Plus className="mr-2 h-4 w-4" />
-            Log all {plan.length} meals
+            Log all {safePlan.length} meals
           </Button>
         ) : null}
       </CardContent>

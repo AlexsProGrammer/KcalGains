@@ -14,6 +14,7 @@ describe('canDeleteFoodFromLibrary', () => {
       fat: 8,
       fiber: 5,
       allergenTags: [],
+      allergenStatus: 'unknown',
       isCustom: true,
       source: 'manual',
       createdAt: new Date().toISOString(),
@@ -33,6 +34,7 @@ describe('canDeleteFoodFromLibrary', () => {
       fat: 7,
       fiber: 10,
       allergenTags: ['gluten'],
+      allergenStatus: 'unknown',
       isCustom: false,
       source: 'openfoodfacts',
       createdAt: new Date().toISOString(),
@@ -52,6 +54,7 @@ describe('canDeleteFoodFromLibrary', () => {
       fat: 10,
       fiber: 0,
       allergenTags: [],
+      allergenStatus: 'unknown',
       isCustom: false,
       createdAt: new Date().toISOString(),
     }

@@ -1,3 +1,4 @@
+import { version } from '../../../package.json'
 import { AlertTriangle, Database, Dumbbell, FileLock2, Palette, ShieldCheck, Sparkles, Target, Wand2, Wrench } from 'lucide-react'
 import { NavLink, useLocation } from 'react-router-dom'
 import { Github } from 'lucide-react'
@@ -232,4 +233,4 @@ export function MorePage() {
   )
 }
 
-const APP_VERSION = '0.7.5'
+const APP_VERSION = version

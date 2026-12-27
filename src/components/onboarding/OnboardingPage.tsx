@@ -7,12 +7,11 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Field, SelectInput, TextInput } from '@/components/ui/field'
 import { getSettings, updateSettings } from '@/db/settingsRepository'
 import { useT } from '@/i18n'
+import { ALLERGEN_TAGS } from '@/schemas/food.schema'
 import { ActivityLevelSchema, DietaryPatternSchema, FitnessGoalSchema, GOAL_DEFAULT_RATES, SweatTypeSchema } from '@/schemas/profile.schema'
 import { isValidBirthYear, isValidHeight, isValidWeight, loadWizardForm, saveOnboarding, type WizardForm } from '@/services/onboardingService'
 import { ACCENT_OPTIONS } from '@/theme/accents'
 import type { AccentName, ActivityLevel, AllergenTag, BiologicalSex, DietaryPattern, FitnessGoal, SweatType } from '@/types'
-
-const ALLERGENS: AllergenTag[] = ['gluten', 'lactose', 'nuts', 'soy', 'eggs', 'fish', 'fructose']
 
 const ONBOARDING_STATE_KEY = 'kcalgains.onboardingState'
 
@@ -187,7 +186,7 @@ export function OnboardingPage({ modalMode = false }: { modalMode?: boolean }) {
           <div className="grid gap-4 md:grid-cols-2">
             <Field label={t.common.dietaryPattern}>
               <SelectInput value={form.dietaryPattern} onChange={(event) => update('dietaryPattern', event.target.value as DietaryPattern)}>
-                {DietaryPatternSchema.options.map((value) => <option key={value} value={value}>{text.diet[value]}</option>)}
+                {DietaryPatternSchema.options.filter((value) => value !== 'low_fodmap' || form.dietaryPattern === value).map((value) => <option key={value} value={value}>{text.diet[value]}</option>)}
               </SelectInput>
             </Field>
             <Field label={t.common.sweatType}>
@@ -200,7 +199,7 @@ export function OnboardingPage({ modalMode = false }: { modalMode?: boolean }) {
           <div className="rounded-md border border-line bg-surface-0 p-3">
             <div className="mb-2 text-xs font-medium uppercase tracking-[0.08em] text-ink-low">{t.common.allergens}</div>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-              {ALLERGENS.map((value) => (
+              {ALLERGEN_TAGS.map((value) => (
                 <label key={value} className="flex items-center gap-2 rounded-md border border-line bg-surface-1 px-2 py-2 text-sm text-ink-hi">
                   <input
                     type="checkbox"
@@ -208,10 +207,12 @@ export function OnboardingPage({ modalMode = false }: { modalMode?: boolean }) {
                     onChange={() => update('allergens', form.allergens.includes(value) ? form.allergens.filter((item) => item !== value) : [...form.allergens, value])}
                     className="h-4 w-4 accent-emerald-500"
                   />
-                  <span>{text.allergen[value]}</span>
+                  <span>{t.allergen[value]}</span>
                 </label>
               ))}
             </div>
+            <p className="mt-2 text-xs text-ink-low">{t.more.allergenDisclaimer}</p>
+            {form.dietaryPattern === 'low_fodmap' ? <p className="mt-2 text-xs text-warning">{t.more.lowFodmapWarning}</p> : null}
           </div>
         </div>
       ),

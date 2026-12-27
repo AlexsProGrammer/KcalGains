@@ -1,19 +1,50 @@
-import { useEffect, useState } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { useEffect, useMemo, useState } from 'react'
 import { db } from '@/db'
 import { useProfile } from '@/hooks/useProfile'
+import { useT } from '@/i18n'
 import { filterFoodsByProfile } from '@/services/foodFilterService'
-import { cacheFoodFromOpenFoodFacts, fetchFromOpenFoodFacts, fetchProductByBarcode } from '@/services/openFoodFactsService'
+import { cacheFoodFromOpenFoodFacts, fetchFromOpenFoodFacts, fetchProductByBarcode, type LookupStatus } from '@/services/openFoodFactsService'
 import { initializeSearchIndex, searchFoods, type FoodSearchResult } from '@/services/searchIndexService'
-import type { Food } from '@/types'
+import type { Food, Locale } from '@/types'
+import { foodName } from '@/utils/foodName'
+
+const RECENT_LIMIT = 8
+
+/** What an empty search field shows: the recently logged foods, then all others A–Z. */
+export async function listFoodsForBrowsing(locale: Locale): Promise<Food[]> {
+  const [foods, meals] = await Promise.all([db.foods.toArray(), db.meals.orderBy('date').reverse().limit(30).toArray()])
+  const byId = new Map(foods.map((food) => [food.id, food]))
+  const recent = new Set<Food>()
+
+  for (const meal of meals) {
+    for (const item of meal.items) {
+      const food = byId.get(item.foodId)
+      if (food && recent.size < RECENT_LIMIT) recent.add(food)
+    }
+  }
+
+  const rest = foods.filter((food) => !recent.has(food))
+  rest.sort((left, right) => foodName(left, locale).localeCompare(foodName(right, locale), locale))
+  return [...recent, ...rest]
+}
+
+/** Keeps the ranking of the search results, which a `where in` query would lose. */
+export async function getFoodsInOrder(ids: string[]): Promise<Food[]> {
+  return (await db.foods.bulkGet(ids)).filter((food): food is Food => food !== undefined)
+}
 
 export function useFoodSearch(query: string, debounceMs = 150) {
   const { profile } = useProfile()
-  const [results, setResults] = useState<FoodSearchResult[]>([])
+  const { locale } = useT()
+  const [matches, setMatches] = useState<FoodSearchResult[]>([])
   const [isReady, setIsReady] = useState(false)
   const [isSearching, setIsSearching] = useState(false)
   const [isRemoteSearching, setIsRemoteSearching] = useState(false)
-  const [remoteResults, setRemoteResults] = useState<Food[]>([])
-  const [remoteError, setRemoteError] = useState<string | null>(null)
+  const [remoteFoods, setRemoteFoods] = useState<Food[]>([])
+  const [remoteStatus, setRemoteStatus] = useState<LookupStatus | null>(null)
+  const [showHidden, setShowHidden] = useState(false)
+  const hasQuery = query.trim() !== ''
 
   useEffect(() => {
     let isActive = true
@@ -30,74 +61,58 @@ export function useFoodSearch(query: string, debounceMs = 150) {
   }, [])
 
   useEffect(() => {
-    let isActive = true
-    setIsSearching(true)
+    setShowHidden(false)
+    setRemoteFoods([])
+    setRemoteStatus(null)
 
-    if (!isReady) {
-      setResults([])
+    if (!isReady || !hasQuery) {
+      setMatches([])
       setIsSearching(false)
-      return () => {
-        isActive = false
-      }
+      return
     }
 
+    setIsSearching(true)
     const timeout = window.setTimeout(() => {
-      if (!isActive) return
-
-      const allResults = searchFoods(query)
-      if (allResults.length === 0) {
-        setResults([])
-        setIsSearching(false)
-        return
-      }
-
-      void (async () => {
-        try {
-          const candidateIds = allResults.map((result) => result.id)
-          const matchedFoods = await db.foods.where('id').anyOf(candidateIds).toArray()
-          const filtered = filterFoodsByProfile(matchedFoods, profile)
-          const visibleIds = new Set(filtered.filtered.map((food) => food.id))
-
-          if (isActive) {
-            setResults(allResults.filter((result) => visibleIds.has(result.id)))
-          }
-        } finally {
-          if (isActive) {
-            setIsSearching(false)
-          }
-        }
-      })()
+      setMatches(searchFoods(query))
+      setIsSearching(false)
     }, debounceMs)
 
-    return () => {
-      isActive = false
-      window.clearTimeout(timeout)
-    }
-  }, [debounceMs, isReady, profile, query])
+    return () => window.clearTimeout(timeout)
+  }, [debounceMs, hasQuery, isReady, query])
+
+  const foods = useLiveQuery(
+    () => (hasQuery ? getFoodsInOrder(matches.map((match) => match.id)) : listFoodsForBrowsing(locale)),
+    [hasQuery, matches, locale],
+    [],
+  )
+
+  const local = useMemo(() => filterFoodsByProfile(foods, profile, 'search'), [foods, profile])
+  const remote = useMemo(() => filterFoodsByProfile(remoteFoods, profile, 'search'), [remoteFoods, profile])
+  const visibleFoods = showHidden ? foods : local.filtered
+  const visibleRemoteFoods = showHidden ? remoteFoods : remote.filtered
+  const results = useMemo(() => {
+    const visible = new Set(visibleFoods.map((food) => food.id))
+    return matches.filter((match) => visible.has(match.id))
+  }, [matches, visibleFoods])
 
   async function searchRemote(searchQuery = query): Promise<Food[]> {
-    if (typeof navigator !== 'undefined' && !navigator.onLine) {
-      setRemoteError('Remote search is unavailable while offline.')
-      setRemoteResults([])
-      return []
-    }
-
     setIsRemoteSearching(true)
-    setRemoteError(null)
+    setRemoteStatus(null)
 
     try {
       const normalizedQuery = searchQuery.trim()
-      const barcodeMatch = /^\d{8,14}$/.test(normalizedQuery)
-      const barcodeFood = barcodeMatch ? await fetchProductByBarcode(normalizedQuery) : undefined
-      const foods = barcodeMatch
-        ? barcodeFood ? [barcodeFood] : []
-        : await fetchFromOpenFoodFacts(normalizedQuery)
-      const filtered = filterFoodsByProfile(foods, profile)
-      setRemoteResults(filtered.filtered)
-      if (filtered.filtered.length === 0) {
-        setRemoteError(filtered.hiddenCount > 0 ? `${filtered.hiddenCount} foods were hidden by your current health constraints.` : 'No remote foods matched that query.')
+      let response: { status: LookupStatus; foods: Food[] }
+
+      if (/^\d{8,14}$/.test(normalizedQuery)) {
+        const { status, food } = await fetchProductByBarcode(normalizedQuery)
+        response = { status, foods: food ? [food] : [] }
+      } else {
+        response = await fetchFromOpenFoodFacts(normalizedQuery)
       }
-      return filtered.filtered
+
+      setRemoteFoods(response.foods)
+      setRemoteStatus(response.status)
+      return response.foods
     } finally {
       setIsRemoteSearching(false)
     }
@@ -105,25 +120,24 @@ export function useFoodSearch(query: string, debounceMs = 150) {
 
   async function cacheRemoteFood(food: Food): Promise<Food> {
     const cachedFood = await cacheFoodFromOpenFoodFacts(food)
-    setRemoteResults((currentResults) => currentResults.filter((result) => result.id !== food.id))
-
-    const allResults = searchFoods(query)
-    const candidateIds = allResults.map((result) => result.id)
-    const matchedFoods = candidateIds.length > 0 ? await db.foods.where('id').anyOf(candidateIds).toArray() : []
-    const visibleIds = new Set(filterFoodsByProfile(matchedFoods, profile).filtered.map((entry) => entry.id))
-    setResults(allResults.filter((result) => visibleIds.has(result.id)))
-
+    setRemoteFoods((current) => current.filter((result) => result.id !== food.id))
+    // The new food is in the index now; search again so that it appears.
+    if (hasQuery) setMatches(searchFoods(query))
     return cachedFood
   }
 
   return {
     cacheRemoteFood,
+    foods: visibleFoods,
+    hidden: [...local.hidden, ...remote.hidden],
     isReady,
     isRemoteSearching,
     isSearching,
-    remoteError,
-    remoteResults,
+    remoteResults: visibleRemoteFoods,
+    remoteStatus,
     results,
     searchRemote,
+    setShowHidden,
+    showHidden,
   }
 }

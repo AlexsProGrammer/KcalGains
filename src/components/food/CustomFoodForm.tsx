@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from 'react'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { createFood, updateFood } from '@/db/foodRepository'
+import { createFood, getFoodById, updateFood } from '@/db/foodRepository'
 import { useT } from '@/i18n'
-import { normalizeFoodMicros, type AllergenTag } from '@/schemas/food.schema'
+import { ALLERGEN_TAGS, normalizeFoodMicros, type AllergenTag } from '@/schemas/food.schema'
 import type { Food } from '@/types'
 
 type CustomFoodFormProps = {
@@ -26,6 +26,8 @@ type FormValues = {
   currency: string
   notes: string
   allergenTags: AllergenTag[]
+  allergensChecked: boolean
+  perServing: boolean
   sodiumMg: string
   potassiumMg: string
   magnesiumMg: string
@@ -39,7 +41,21 @@ type FormValues = {
   vitaminCMg: string
 }
 
-const allergenOptions: AllergenTag[] = ['gluten', 'lactose', 'nuts', 'soy', 'eggs', 'fish', 'fructose']
+type MicronutrientField = 'sodiumMg' | 'potassiumMg' | 'magnesiumMg' | 'calciumMg' | 'zincMg' | 'ironMg' | 'seleniumMcg' | 'vitaminDMcg' | 'vitaminB6Mg' | 'vitaminB12Mcg' | 'vitaminCMg'
+
+const micronutrientFields: Array<[MicronutrientField, string]> = [
+  ['sodiumMg', 'Sodium (mg)'],
+  ['potassiumMg', 'Potassium (mg)'],
+  ['magnesiumMg', 'Magnesium (mg)'],
+  ['calciumMg', 'Calcium (mg)'],
+  ['zincMg', 'Zinc (mg)'],
+  ['ironMg', 'Iron (mg)'],
+  ['seleniumMcg', 'Selenium (µg)'],
+  ['vitaminDMcg', 'Vitamin D (µg)'],
+  ['vitaminB6Mg', 'Vitamin B6 (mg)'],
+  ['vitaminB12Mcg', 'Vitamin B12 (µg)'],
+  ['vitaminCMg', 'Vitamin C (mg)'],
+]
 
 function valuesFromFood(food?: Food): FormValues {
   const micros = normalizeFoodMicros(food?.micros as Record<string, unknown> | undefined)
@@ -58,6 +74,8 @@ function valuesFromFood(food?: Food): FormValues {
     currency: String(food?.currency ?? 'EUR'),
     notes: String(food?.notes ?? ''),
     allergenTags: (food?.allergenTags ?? []) as AllergenTag[],
+    allergensChecked: food?.allergenStatus === 'known',
+    perServing: false,
     sodiumMg: String(micros.sodiumMg ?? ''),
     potassiumMg: String(micros.potassiumMg ?? ''),
     magnesiumMg: String(micros.magnesiumMg ?? ''),
@@ -77,12 +95,14 @@ export function CustomFoodForm({ initialFood, onSaved, onCancel }: CustomFoodFor
   const [values, setValues] = useState(() => valuesFromFood(initialFood))
   const [isAdvancedOpen, setIsAdvancedOpen] = useState(Boolean(initialFood?.micros && Object.keys(initialFood.micros).length > 0))
   const [error, setError] = useState<string | null>(null)
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<keyof FormValues, string>>>({})
   const protein = Number(values.protein) || 0
   const carbs = Number(values.carbs) || 0
   const fat = Number(values.fat) || 0
   const calories = Number(values.calories) || 0
   const macroCalories = protein * 4 + carbs * 4 + fat * 9
-  const discrepancy = Math.abs(macroCalories - calories)
+  // A hint only: fibre, alcohol and rounding on labels make exact matches rare.
+  const caloriesMismatch = values.calories.trim() !== '' && Math.abs(macroCalories - calories) > Math.max(calories, macroCalories) * 0.2
 
   function updateField(field: keyof FormValues, value: string) {
     setValues((current) => ({ ...current, [field]: value }))
@@ -100,26 +120,30 @@ export function CustomFoodForm({ initialFood, onSaved, onCancel }: CustomFoodFor
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setError(null)
+    setFieldErrors({})
+    const missing: typeof fieldErrors = {}
+    if (!values.name.trim()) missing.name = t.food.nameRequired
+    // An empty field is not 0 kcal.
+    if (!values.calories.trim()) missing.calories = t.food.caloriesRequired
+    if (Object.keys(missing).length > 0) {
+      setFieldErrors(missing)
+      return
+    }
+
     const numericValues = ['calories', 'protein', 'carbs', 'fat', 'fiber', 'servingSize'].map((field) => Number(values[field as keyof FormValues]))
 
-    if (!values.name.trim() || numericValues.some((value) => !Number.isFinite(value) || value < 0) || Number(values.servingSize) <= 0) {
+    if (numericValues.some((value) => !Number.isFinite(value) || value < 0) || Number(values.servingSize) <= 0) {
       setError(t.food.invalidValues)
       return
     }
 
-    const micros = {
-      sodiumMg: Number(values.sodiumMg) || undefined,
-      potassiumMg: Number(values.potassiumMg) || undefined,
-      magnesiumMg: Number(values.magnesiumMg) || undefined,
-      calciumMg: Number(values.calciumMg) || undefined,
-      zincMg: Number(values.zincMg) || undefined,
-      ironMg: Number(values.ironMg) || undefined,
-      seleniumMcg: Number(values.seleniumMcg) || undefined,
-      vitaminDMcg: Number(values.vitaminDMcg) || undefined,
-      vitaminB6Mg: Number(values.vitaminB6Mg) || undefined,
-      vitaminB12Mcg: Number(values.vitaminB12Mcg) || undefined,
-      vitaminCMg: Number(values.vitaminCMg) || undefined,
-    }
+    // Everything is stored per 100 g.
+    const factor = values.perServing ? 100 / Number(values.servingSize) : 1
+    const per100g = (value: number) => Math.round(value * factor * 10_000) / 10_000
+    // An empty field is unknown; a typed 0 is a value.
+    const micros = Object.fromEntries(
+      micronutrientFields.map(([field]) => [field, values[field].trim() === '' ? undefined : per100g(Number(values[field]))]),
+    )
 
     const selectedAllergens = values.allergenTags
     const costPer100g = Number(values.costPer100g) || undefined
@@ -127,26 +151,31 @@ export function CustomFoodForm({ initialFood, onSaved, onCancel }: CustomFoodFor
 
     const foodData = {
       name: values.name.trim(),
+      // A renamed built-in food no longer matches its English name.
+      nameEn: values.name.trim() === initialFood?.name ? initialFood.nameEn : undefined,
       brand: values.brand.trim() || undefined,
       servingSize: Number(values.servingSize),
-      calories,
-      protein,
-      carbs,
-      fat,
-      fiber: Number(values.fiber),
+      calories: per100g(calories),
+      protein: per100g(protein),
+      carbs: per100g(carbs),
+      fat: per100g(fat),
+      fiber: per100g(Number(values.fiber)),
       allergenTags: selectedAllergens,
+      allergenStatus: values.allergensChecked ? 'known' as const : 'unknown' as const,
       price,
       costPer100g,
       currency: values.currency.trim() || 'EUR',
       notes: values.notes.trim() || undefined,
-      source: initialFood?.source ?? (initialFood?.isCustom ? 'manual' : 'openfoodfacts'),
-      micros: Object.values(micros).some((value) => value !== undefined) ? micros : undefined,
+      source: initialFood?.source ?? 'manual',
+      micros: Object.values(micros).some((value) => value !== undefined) ? micros as Food['micros'] : undefined,
       isCustom: true,
     }
 
     try {
-      const id = initialFood ? initialFood.id : await createFood(foodData)
-      if (initialFood) {
+      // A looked-up product may not be in the library yet.
+      const stored = initialFood ? await getFoodById(initialFood.id) : undefined
+      const id = stored ? stored.id : await createFood({ ...initialFood, ...foodData })
+      if (stored) {
         await updateFood(id, foodData)
       }
       onSaved({
@@ -154,23 +183,18 @@ export function CustomFoodForm({ initialFood, onSaved, onCancel }: CustomFoodFor
         ...foodData,
         id,
         createdAt: initialFood?.createdAt ?? new Date().toISOString(),
-        allergenTags: foodData.allergenTags,
-        price: foodData.price,
-        costPer100g: foodData.costPer100g,
-        currency: foodData.currency,
-        source: foodData.source,
-        notes: foodData.notes,
-        micros: foodData.micros ?? initialFood?.micros,
       })
     } catch {
       setError(t.food.saveError)
     }
   }
 
+  const basis = values.perServing ? t.food.perServing : t.food.per100g
+
   const fields: Array<[keyof FormValues, string, string]> = [
     ['name', t.food.name, 'text'], ['brand', t.food.brand, 'text'], ['servingSize', t.food.servingSize, 'number'],
-    ['calories', t.food.calories100g, 'number'], ['protein', t.food.protein100g, 'number'], ['carbs', t.food.carbs100g, 'number'],
-    ['fat', t.food.fat100g, 'number'], ['fiber', t.food.fiber, 'number'],
+    ['calories', `${t.common.calories} ${basis}`, 'number'], ['protein', `${t.food.protein} ${basis}`, 'number'], ['carbs', `${t.food.carbs} ${basis}`, 'number'],
+    ['fat', `${t.food.fat} ${basis}`, 'number'], ['fiber', `${t.food.fiber} ${basis}`, 'number'],
   ]
 
   const metadataFields: Array<[keyof Pick<FormValues, 'price' | 'costPer100g' | 'currency' | 'notes'>, string, string]> = [
@@ -180,48 +204,43 @@ export function CustomFoodForm({ initialFood, onSaved, onCancel }: CustomFoodFor
     ['notes', t.food.notes, 'text'],
   ]
 
-  const micronutrientFields: Array<[keyof Pick<FormValues, 'sodiumMg' | 'potassiumMg' | 'magnesiumMg' | 'calciumMg' | 'zincMg' | 'ironMg' | 'seleniumMcg' | 'vitaminDMcg' | 'vitaminB6Mg' | 'vitaminB12Mcg' | 'vitaminCMg'>, string]> = [
-    ['sodiumMg', 'Sodium (mg)'],
-    ['potassiumMg', 'Potassium (mg)'],
-    ['magnesiumMg', 'Magnesium (mg)'],
-    ['calciumMg', 'Calcium (mg)'],
-    ['zincMg', 'Zinc (mg)'],
-    ['ironMg', 'Iron (mg)'],
-    ['seleniumMcg', 'Selenium (µg)'],
-    ['vitaminDMcg', 'Vitamin D (µg)'],
-    ['vitaminB6Mg', 'Vitamin B6 (mg)'],
-    ['vitaminB12Mcg', 'Vitamin B12 (µg)'],
-    ['vitaminCMg', 'Vitamin C (mg)'],
-  ]
-
   return (
     <form className="space-y-3" onSubmit={handleSubmit}>
       <div className="grid gap-3 sm:grid-cols-2">
         {fields.map(([field, label, type]) => (
           <label key={field} className={field === 'name' || field === 'brand' ? 'sm:col-span-2' : ''}>
             <span className="mb-1 block text-xs font-medium text-slate-400">{label}</span>
-            <input required={field === 'name'} type={type} min={type === 'number' ? '0' : undefined} step="any" value={values[field]} onChange={(event) => updateField(field, event.target.value)} className="min-h-9 w-full rounded-md border border-slate-700 bg-slate-950 px-3 text-sm text-slate-100 outline-none focus:border-emerald-400" />
+            <input required={field === 'name'} aria-invalid={Boolean(fieldErrors[field])} type={type} min={type === 'number' ? '0' : undefined} step="any" value={String(values[field])} onChange={(event) => updateField(field, event.target.value)} className="min-h-9 w-full rounded-md border border-slate-700 bg-slate-950 px-3 text-sm text-slate-100 outline-none focus:border-emerald-400" />
+            {fieldErrors[field] ? <span role="alert" className="mt-1 block text-xs text-rose-300">{fieldErrors[field]}</span> : null}
           </label>
         ))}
+        <label className="flex items-center gap-2 text-xs text-slate-300 sm:col-span-2">
+          <input type="checkbox" checked={values.perServing} onChange={(event) => setValues((current) => ({ ...current, perServing: event.target.checked }))} className="h-4 w-4 accent-emerald-400" />
+          {t.food.enterPerServing}
+        </label>
       </div>
       <div className="space-y-3 rounded-md border border-slate-700 bg-slate-950/40 p-3">
         <div className="grid gap-2 sm:grid-cols-2">
           {metadataFields.map(([field, label, type]) => (
             <label key={field} className={field === 'notes' ? 'sm:col-span-2' : ''}>
               <span className="mb-1 block text-xs font-medium text-slate-400">{label}</span>
-              <input type={type} min={type === 'number' ? '0' : undefined} step="any" value={values[field]} onChange={(event) => updateField(field, event.target.value)} className="min-h-9 w-full rounded-md border border-slate-700 bg-slate-950 px-3 text-sm text-slate-100 outline-none focus:border-emerald-400" />
+              <input type={type} min={type === 'number' ? '0' : undefined} step="any" value={String(values[field])} onChange={(event) => updateField(field, event.target.value)} className="min-h-9 w-full rounded-md border border-slate-700 bg-slate-950 px-3 text-sm text-slate-100 outline-none focus:border-emerald-400" />
             </label>
           ))}
         </div>
         <div>
           <span className="mb-2 block text-xs font-medium text-slate-400">{t.food.allergens}</span>
           <div className="flex flex-wrap gap-2">
-            {allergenOptions.map((tag) => (
+            {ALLERGEN_TAGS.map((tag) => (
               <button key={tag} type="button" onClick={() => toggleAllergen(tag)} className={`rounded-full border px-2.5 py-1 text-xs font-medium transition ${values.allergenTags.includes(tag) ? 'border-emerald-400 bg-emerald-500/10 text-emerald-300' : 'border-slate-700 bg-slate-900 text-slate-300'}`}>
-                {tag}
+                {t.allergen[tag]}
               </button>
             ))}
           </div>
+          <label className="mt-3 flex items-start gap-2 text-xs text-slate-300">
+            <input type="checkbox" checked={values.allergensChecked} onChange={(event) => setValues((current) => ({ ...current, allergensChecked: event.target.checked }))} className="mt-0.5 h-4 w-4 accent-emerald-400" />
+            {t.food.allergensChecked}
+          </label>
         </div>
       </div>
       <div className="rounded-md border border-slate-700 bg-slate-950/40 p-2">
@@ -240,7 +259,7 @@ export function CustomFoodForm({ initialFood, onSaved, onCancel }: CustomFoodFor
           </div>
         ) : null}
       </div>
-      <p className={`text-xs ${discrepancy > 20 ? 'text-amber-300' : 'text-slate-500'}`}>{t.food.macroEstimate.replace('{calories}', macroCalories.toFixed(0)).replace('{discrepancy}', discrepancy.toFixed(0))}</p>
+      {caloriesMismatch ? <p className="text-xs text-amber-300">{t.food.macroHint.replace('{calories}', macroCalories.toFixed(0))}</p> : null}
       {error ? <Alert variant="error">{error}</Alert> : null}
       <div className="flex gap-2">
         <Button type="submit">{initialFood ? t.food.saveChanges : t.food.addToLocalLibrary}</Button>

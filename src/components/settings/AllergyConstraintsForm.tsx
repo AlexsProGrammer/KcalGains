@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Field, SelectInput } from '@/components/ui/field'
 import { useProfile } from '@/hooks/useProfile'
 import { useT } from '@/i18n'
+import { ALLERGEN_TAGS } from '@/schemas/food.schema'
 import type { AllergenTag, DietaryPattern, SweatType } from '@/types'
 
 function dietLabel(t: ReturnType<typeof useT>['t'], value: DietaryPattern): string {
@@ -23,19 +24,6 @@ function sweatLabel(t: ReturnType<typeof useT>['t'], value: SweatType): string {
     low: t.more.sweatLow,
     normal: t.more.sweatNormal,
     heavy_salty: t.more.sweatHeavy,
-  }
-  return map[value]
-}
-
-function allergenTagLabel(t: ReturnType<typeof useT>['t'], value: AllergenTag): string {
-  const map: Record<AllergenTag, string> = {
-    gluten: t.more.allergenGluten,
-    lactose: t.more.allergenLactose,
-    nuts: t.more.allergenNuts,
-    soy: t.more.allergenSoy,
-    eggs: t.more.allergenEggs,
-    fish: t.more.allergenFish,
-    fructose: t.more.allergenFructose,
   }
   return map[value]
 }
@@ -83,7 +71,7 @@ export function AllergyConstraintsForm() {
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label={t.more.dietPattern}>
               <SelectInput value={dietaryPattern} onChange={(event) => setDietaryPattern(event.target.value as DietaryPattern)}>
-                {(['standard', 'ketogenic', 'diabetic_friendly', 'low_fodmap'] as DietaryPattern[]).map((option) => (
+                {(['standard', 'ketogenic', 'diabetic_friendly', 'low_fodmap'] as DietaryPattern[]).filter((option) => option !== 'low_fodmap' || dietaryPattern === option).map((option) => (
                   <option key={option} value={option}>{dietLabel(t, option)}</option>
                 ))}
               </SelectInput>
@@ -100,14 +88,17 @@ export function AllergyConstraintsForm() {
           <div className="rounded-md border border-line bg-surface-0 p-3">
             <div className="mb-2 text-xs font-medium uppercase tracking-[0.08em] text-ink-low">{t.more.allergens}</div>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-              {(['gluten', 'lactose', 'nuts', 'soy', 'eggs', 'fish', 'fructose'] as AllergenTag[]).map((option) => (
+              {ALLERGEN_TAGS.map((option) => (
                 <label key={option} className="flex items-center gap-2 rounded-md border border-line bg-surface-1 px-2 py-2 text-sm text-ink-hi">
                   <input type="checkbox" checked={allergens.includes(option)} onChange={() => toggleAllergen(option)} className="h-4 w-4 accent-emerald-500" />
-                  <span>{allergenTagLabel(t, option)}</span>
+                  <span>{t.allergen[option]}</span>
                 </label>
               ))}
             </div>
           </div>
+
+          <p className="text-xs text-ink-low">{t.more.allergenDisclaimer}</p>
+          {dietaryPattern === 'low_fodmap' ? <p className="text-xs text-warning">{t.more.lowFodmapWarning}</p> : null}
 
           <Button type="submit">{t.more.saveHealthRules}</Button>
           {message ? <Alert variant="success">{message}</Alert> : null}

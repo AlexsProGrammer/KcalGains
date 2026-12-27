@@ -1,4 +1,5 @@
 import Dexie, { type Table } from 'dexie'
+import { upgradeFoodData } from '@/db/foodDataRepair'
 import { repairShiftedPlanDates } from '@/db/migrations'
 import { trackUpdatedAt } from '@/db/timestamps'
 import { normalizeFoodMicros } from '@/schemas/food.schema'
@@ -268,6 +269,9 @@ export class FitnessTrackerDB extends Dexie {
 
     // No index changes; repairs plan dates that were saved in UTC.
     this.version(14).stores({}).upgrade(repairShiftedPlanDates)
+
+    // No index changes; removes guessed food data and fixes Open Food Facts units.
+    this.version(15).stores({}).upgrade(upgradeFoodData)
 
     for (const table of [this.foods, this.meals, this.workouts, this.profile, this.weightLogs, this.trainingPlans]) {
       trackUpdatedAt(table as Table<object, string>)

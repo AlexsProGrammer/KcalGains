@@ -103,7 +103,7 @@ export function FoodHistoryList({ viewMode }: FoodHistoryListProps) {
                     onBlur={(event) => {
                       const nextName = event.target.value.trim()
                       if (!nextName || nextName === food.name) return
-                      void updateFood(food, { name: nextName })
+                      void updateFood(food, { name: nextName, nameEn: undefined })
                     }}
                   />
                 </Field>

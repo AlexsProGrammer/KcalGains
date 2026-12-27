@@ -52,7 +52,7 @@ export async function resolveAndLinkFoods(aiMeal: AiMealResponse, database: Fitn
   const catalog = await database.foods.toArray()
   return aiMeal.items.map((item) => {
     const normalizedName = item.name.trim().toLocaleLowerCase()
-    const existing = catalog.find((food) => food.name.trim().toLocaleLowerCase() === normalizedName)
+    const existing = catalog.find((food) => [food.name, food.nameEn].some((name) => name?.trim().toLocaleLowerCase() === normalizedName))
     if (existing) return { item, foodId: existing.id }
 
     const newFood = FoodSchema.parse({

@@ -1,7 +1,6 @@
 import { BrowserMultiFormatReader, type IScannerControls } from '@zxing/browser'
 import { getFoodByBarcode } from '@/db/foodRepository'
-import { cacheFoodFromOpenFoodFacts, fetchProductByBarcode } from '@/services/openFoodFactsService'
-import type { Food } from '@/types'
+import { fetchProductByBarcode, type ProductLookup } from '@/services/openFoodFactsService'
 
 export type BarcodeScannerControls = {
   stop: () => void
@@ -90,22 +89,18 @@ export async function startBarcodeScanner(
   }
 }
 
-export async function resolveBarcode(barcode: string): Promise<Food | undefined> {
+/** Looks in the library first, then online. Saves nothing. */
+export async function resolveBarcode(barcode: string): Promise<ProductLookup> {
   const normalizedBarcode = barcode.trim()
 
   if (!normalizedBarcode) {
-    return undefined
+    return { status: 'not_found' }
   }
 
   try {
     const localFood = await getFoodByBarcode(normalizedBarcode)
-    if (localFood) {
-      return localFood
-    }
-
-    const remoteFood = await fetchProductByBarcode(normalizedBarcode)
-    return remoteFood ? await cacheFoodFromOpenFoodFacts(remoteFood) : undefined
+    return localFood ? { status: 'found', food: localFood } : await fetchProductByBarcode(normalizedBarcode)
   } catch {
-    return undefined
+    return { status: 'error' }
   }
 }

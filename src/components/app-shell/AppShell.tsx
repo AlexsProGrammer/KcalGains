@@ -4,6 +4,7 @@ import { Home, UtensilsCrossed, Dumbbell, TrendingUp, MoreHorizontal, Plus, Gith
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Button } from '@/components/ui/button'
+import { FoodDataNotice } from '@/components/food/FoodDataNotice'
 import { OnboardingPage } from '@/components/onboarding/OnboardingPage'
 import { clsx } from 'clsx'
 import { QuickActionSheet } from '@/components/app-shell/QuickActionSheet'
@@ -156,6 +157,8 @@ export function AppShell() {
                   Browser storage is not persistent yet. Your local data may not survive browser restarts until storage persistence is enabled.
                 </div>
               ) : null}
+
+              <FoodDataNotice />
 
               <AnimatePresence mode="wait">
                 <motion.div

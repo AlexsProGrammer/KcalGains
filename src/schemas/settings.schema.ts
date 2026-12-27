@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { AllergenTagSchema } from '@/schemas/food.schema'
 
 export const SETTINGS_SINGLETON_ID = 'app-settings'
 
@@ -116,6 +117,14 @@ export const DEFAULT_TRAINING_MODES = [
   },
 ] satisfies z.input<typeof TrainingModePresetSchema>[]
 
+/** What the food data update changed, shown until the user dismisses it. */
+export const FoodNoticeSchema = z.object({
+  addedAllergens: z.array(AllergenTagSchema).default([]),
+  /** Names of foods whose values may not be per 100 g. */
+  checkFoods: z.array(z.string()).default([]),
+})
+export type FoodNotice = z.infer<typeof FoodNoticeSchema>
+
 export const AppSettingsSchema = z.object({
   id: z.string().min(1).default(SETTINGS_SINGLETON_ID),
   /** When off, every module keeps its own manual targets instead of the resolved ones. */
@@ -132,6 +141,7 @@ export const AppSettingsSchema = z.object({
   micronutrientView: MicronutrientViewSchema.default('radar'),
   onboardingCompleted: z.boolean().default(false),
   onboardingDismissed: z.boolean().default(false),
+  foodNotice: FoodNoticeSchema.optional(),
   trainingModes: z.array(TrainingModePresetSchema).default(DEFAULT_TRAINING_MODES),
   updatedAt: z.coerce.date().default(() => new Date()),
 })

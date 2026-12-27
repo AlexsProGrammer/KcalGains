@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { Button } from '@/components/ui/button'
 import { db } from '@/db'
 import { useT } from '@/i18n'
+import { foodName } from '@/utils/foodName'
 import { MealSchema } from '@/schemas/meal.schema'
 import { MICRONUTRIENT_KEYS, createEmptyMicronutrientTotals, mergeMicronutrientTotals } from '@/services/micronutrientTargetService'
 import { normalizeFoodMicros } from '@/schemas/food.schema'
@@ -75,7 +76,7 @@ function applyFoodToItem(food: Food | null | undefined, item: DraftItem): DraftI
 }
 
 export function MealQuickEditorModal({ open, meal, date, onClose, onSaved }: MealQuickEditorModalProps) {
-  const { t } = useT()
+  const { t, locale } = useT()
   const foods = useLiveQuery(() => db.foods.orderBy('name').toArray(), [], []) as Food[] | undefined
   const [draft, setDraft] = useState(() => createDraftFromMeal(meal, date))
 
@@ -83,7 +84,10 @@ export function MealQuickEditorModal({ open, meal, date, onClose, onSaved }: Mea
     setDraft(createDraftFromMeal(meal, date))
   }, [meal, date, open])
 
-  const foodOptions = useMemo(() => foods ?? [], [foods])
+  const foodOptions = useMemo(
+    () => [...(foods ?? [])].sort((left, right) => foodName(left, locale).localeCompare(foodName(right, locale), locale)),
+    [foods, locale],
+  )
 
   function updateField<K extends keyof typeof draft>(field: K, value: (typeof draft)[K]) {
     setDraft((current) => ({ ...current, [field]: value }))
@@ -276,7 +280,7 @@ export function MealQuickEditorModal({ open, meal, date, onClose, onSaved }: Mea
                     Food
                     <select value={item.foodId} onChange={(event) => updateItem(index, { foodId: event.target.value })} className="mt-1 min-h-9 w-full rounded-md border border-line bg-surface-0 px-2 text-sm text-ink-hi">
                       <option value="">Custom</option>
-                      {foodOptions.map((food) => <option key={food.id} value={food.id}>{food.name}</option>)}
+                      {foodOptions.map((food) => <option key={food.id} value={food.id}>{foodName(food, locale)}</option>)}
                     </select>
                   </label>
 

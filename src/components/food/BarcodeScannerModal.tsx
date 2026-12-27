@@ -25,17 +25,17 @@ export function BarcodeScannerModal({ open, onClose, onFoodResolved }: BarcodeSc
     setResolveError(null)
 
     try {
-      const food = await resolveBarcode(barcode)
+      const { status, food } = await resolveBarcode(barcode)
 
       if (!food) {
-        setResolveError('No food was found or it could not be saved locally. You can try another code.')
+        setResolveError(status === 'offline' ? t.barcode.offline : status === 'error' ? t.barcode.lookupError : t.barcode.noMatch)
         return
       }
 
       onFoodResolved?.(food)
       onClose()
     } catch {
-      setResolveError('The barcode result could not be processed. You can try the manual field again.')
+      setResolveError(t.barcode.lookupError)
     } finally {
       setIsResolving(false)
     }

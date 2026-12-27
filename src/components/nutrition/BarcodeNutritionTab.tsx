@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { Camera, PencilLine, PlusCircle, ScanLine, Sparkles, X } from 'lucide-react'
 import { BarcodeScannerModal } from '@/components/food/BarcodeScannerModal'
 import { CustomFoodForm } from '@/components/food/CustomFoodForm'
@@ -9,7 +9,7 @@ import { db } from '@/db'
 import { createFood } from '@/db/foodRepository'
 import { useT } from '@/i18n'
 import { resolveBarcode } from '@/services/barcodeScannerService'
-import { MICRONUTRIENT_KEYS, resolveMicronutrientTargets } from '@/services/micronutrientTargetService'
+import { formatMicronutrient, MICRONUTRIENT_KEYS } from '@/services/micronutrientTargetService'
 import type { Food } from '@/types'
 
 export function BarcodeNutritionTab() {
@@ -22,8 +22,6 @@ export function BarcodeNutritionTab() {
   const [error, setError] = useState<string | null>(null)
   const [isLookingUp, setIsLookingUp] = useState(false)
 
-  const targets = useMemo(() => resolveMicronutrientTargets(), [])
-
   async function handleLookup(value: string) {
     const barcode = value.trim()
     if (!barcode) return
@@ -33,9 +31,9 @@ export function BarcodeNutritionTab() {
     setIsLookingUp(true)
 
     try {
-      const food = await resolveBarcode(barcode)
+      const { status, food } = await resolveBarcode(barcode)
       if (!food) {
-        setError(t.barcode.noMatch)
+        setError(status === 'offline' ? t.barcode.offline : status === 'error' ? t.barcode.lookupError : t.barcode.noMatch)
         return
       }
       setResolvedFood(food)
@@ -128,8 +126,8 @@ export function BarcodeNutritionTab() {
                 <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                   {MICRONUTRIENT_KEYS.map((key) => (
                     <div key={key} className="rounded-md border border-line bg-surface-0 p-2">
-                      <p className="text-[10px] uppercase tracking-[0.12em] text-ink-low">{key.replace(/([A-Z])/g, ' $1').replace(/^./, (char) => char.toUpperCase())}</p>
-                      <p className="mt-1 text-sm font-medium text-ink-hi">{(resolvedFood.micros?.[key] ?? 0).toFixed(0)}{key.includes('Mcg') || key.includes('D') || key.includes('B12') || key.includes('C') ? 'µg' : 'mg'}</p>
+                      <p className="text-[10px] uppercase tracking-[0.12em] text-ink-low">{key.replace(/(Mg|Mcg)$/, '').replace(/([A-Z])/g, ' $1').replace(/^./, (char) => char.toUpperCase())}</p>
+                      <p className="mt-1 text-sm font-medium text-ink-hi">{formatMicronutrient(resolvedFood.micros?.[key], key)}</p>
                     </div>
                   ))}
                 </div>

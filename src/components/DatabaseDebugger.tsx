@@ -21,7 +21,7 @@ export function DatabaseDebugger() {
     isReady: isSearchReady,
     isRemoteSearching,
     isSearching,
-    remoteError,
+    remoteStatus,
     remoteResults,
     results: searchResults,
     searchRemote,
@@ -49,6 +49,7 @@ export function DatabaseDebugger() {
       fat: 4,
       fiber: 2,
       allergenTags: [],
+      allergenStatus: 'unknown' as const,
       price: undefined,
       costPer100g: undefined,
       currency: 'EUR',
@@ -170,7 +171,7 @@ export function DatabaseDebugger() {
               <CloudDownload className="mr-2 h-4 w-4" aria-hidden="true" />
               {isRemoteSearching ? 'Searching Open Food Facts...' : 'Search Open Food Facts'}
             </Button>
-            {remoteError ? <span className="text-xs text-amber-300">{remoteError}</span> : null}
+            {remoteStatus ? <span className="text-xs text-amber-300">{remoteStatus}</span> : null}
           </div>
           {searchQuery.trim() && searchResults.length > 0 ? (
             <ul className="mt-3 divide-y divide-slate-800 rounded-md border border-slate-800">

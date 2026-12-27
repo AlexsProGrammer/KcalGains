@@ -1,6 +1,9 @@
 import type { Table } from 'dexie'
 import { z } from 'zod'
 import { db } from '@/db'
+import { addSplitAllergens, hasUnclearBasis, mergeFoodNotice, repairFood } from '@/db/foodDataRepair'
+import { getSettings, updateSettings } from '@/db/settingsRepository'
+import type { FoodNotice } from '@/schemas/settings.schema'
 import {
   BACKUP_TABLES,
   LOCAL_BACKUP_ENTRIES,
@@ -9,7 +12,9 @@ import {
 } from '@/services/backupTables'
 import { toDateKey } from '@/utils/dates'
 
-export const BACKUP_VERSION = 2
+export const BACKUP_VERSION = 3
+/** Older files hold food data that needs the same repair as the database upgrade. */
+const FIRST_VERSION_WITH_ALLERGEN_STATUS = 3
 
 export type { BackupTableName }
 export type BackupSectionName = BackupTableName | 'local'
@@ -72,6 +77,8 @@ export type LocalPreview = {
 export type ImportPreview = {
   tables: Record<BackupTableName, TablePreview>
   local: LocalPreview
+  /** What the repair of an old file changed, for the user to check. */
+  notice: FoodNotice
 }
 
 export function normalizeBackupSelection(selection?: BackupSelection | null): Record<BackupSectionName, boolean> {
@@ -275,6 +282,22 @@ export async function previewImport(file: File): Promise<PreviewResult> {
   }
 
   const tables = {} as ImportPreview['tables']
+  const notice: FoodNotice = { addedAllergens: [], checkFoods: [] }
+
+  function upgrade(name: BackupTableName, entry: unknown): unknown {
+    if (source.version >= FIRST_VERSION_WITH_ALLERGEN_STATUS || !isObject(entry)) return entry
+    if (name === 'foods') {
+      const food = repairFood(entry)
+      if (hasUnclearBasis(food)) notice.checkFoods.push(String(food.name))
+      return food
+    }
+    if (name === 'profile') {
+      const { profile, added } = addSplitAllergens(entry)
+      notice.addedAllergens.push(...added)
+      return profile
+    }
+    return entry
+  }
 
   for (const { name, table, schema } of BACKUP_TABLES) {
     const incoming = source[name]
@@ -283,7 +306,7 @@ export async function previewImport(file: File): Promise<PreviewResult> {
     let skipped = skippedIds.length
 
     for (const entry of incoming ?? []) {
-      const checked = check(name, schema, entry)
+      const checked = check(name, schema, upgrade(name, entry))
       if (checked.ok) {
         records.push(checked.parsed as Row)
       } else {
@@ -307,7 +330,7 @@ export async function previewImport(file: File): Promise<PreviewResult> {
     current: Object.values(onDevice).filter((value) => !isEmptyLocal(value)).length,
   }
 
-  return { success: true, preview: { tables, local } }
+  return { success: true, preview: { tables, local, notice } }
 }
 
 function recordTimestamp(record: Row): number | null {
@@ -416,6 +439,16 @@ export async function applyImport(
     }
   } catch {
     return { success: false, error: 'write-failed' }
+  }
+
+  const relevant: FoodNotice = {
+    // A merge can keep the profile on this device, and then nothing was added to it.
+    addedAllergens: summary.profile && summary.profile.added + summary.profile.updated > 0 ? preview.notice.addedAllergens : [],
+    checkFoods: affected.includes('foods') ? preview.notice.checkFoods : [],
+  }
+  if (mergeFoodNotice(undefined, relevant)) {
+    const { foodNotice } = await getSettings()
+    await updateSettings({ foodNotice: mergeFoodNotice(foodNotice, relevant) })
   }
 
   // Only now: localStorage cannot take part in the transaction.

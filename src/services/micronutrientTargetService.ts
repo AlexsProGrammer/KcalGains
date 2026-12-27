@@ -109,6 +109,33 @@ export function resolveMicronutrientTargets(
   return adjusted
 }
 
+/** The unit is the end of the key: `…Mg` or `…Mcg`. A missing value shows as a dash. */
+export function formatMicronutrient(value: number | undefined, key: MicronutrientKey): string {
+  if (value === undefined) return '–'
+  return `${Number(value.toFixed(value < 10 ? 2 : 0))} ${key.endsWith('Mcg') ? 'µg' : 'mg'}`
+}
+
+/** Below this share of the day's calories, a nutrient says too little to be rated. */
+export const MIN_MICRONUTRIENT_COVERAGE = 0.5
+
+/** Per nutrient, the share of the calories that comes from foods with a known value. */
+export function micronutrientCoverage(
+  items: Array<{ calories: number; food?: Pick<Food, 'micros'> | null }>,
+): MicronutrientTotals {
+  const coverage = createEmptyMicronutrientTotals()
+  const total = items.reduce((sum, item) => sum + item.calories, 0)
+  if (total <= 0) return coverage
+
+  for (const item of items) {
+    const micros = normalizeFoodMicros(item.food?.micros as Record<string, unknown> | undefined)
+    for (const key of MICRONUTRIENT_KEYS) {
+      if (micros[key] !== undefined) coverage[key] += item.calories / total
+    }
+  }
+
+  return coverage
+}
+
 export function getMicronutrientProgress(value: number, target: number): number {
   if (!Number.isFinite(target) || target <= 0) return 0
   return Math.min(100, (value / target) * 100)

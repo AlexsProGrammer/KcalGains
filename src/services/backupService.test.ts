@@ -9,7 +9,7 @@ const STAMP = '2026-12-01T10:00:00.000Z'
 
 const food = (id: string, extra: object = {}) => ({
   id, name: id, servingSize: 100, calories: 100, protein: 10, carbs: 10, fat: 5, fiber: 2,
-  allergenTags: [], isCustom: true, createdAt: STAMP, updatedAt: STAMP, ...extra,
+  allergenTags: [], allergenStatus: 'known', isCustom: true, createdAt: STAMP, updatedAt: STAMP, ...extra,
 })
 
 const meal = (id: string, extra: Partial<Meal> = {}): Meal => ({
@@ -40,7 +40,7 @@ async function fillEverything() {
   })
   await db.weightLogs.add({ id: 'weight-1', date: '2026-12-01', weightKg: 80, smoothedWeightKg: 80, updatedAt: STAMP })
   await db.exerciseDefinitions.add({ id: '00000000-0000-4000-8000-000000000001', name: 'Bench', category: 'chest', defaultRestSeconds: 90 })
-  await db.settings.add({ ...DEFAULT_APP_SETTINGS, locale: 'de', updatedAt: new Date(STAMP) })
+  await db.settings.add({ ...DEFAULT_APP_SETTINGS, locale: 'de', foodNotice: { addedAllergens: ['peanuts'], checkFoods: ['Oats'] }, updatedAt: new Date(STAMP) })
   await db.trainingContext.add({ id: 'training-context-2026-12-01', date: '2026-12-01', sportType: 'strength', intensity: 'moderate', durationMinutes: 60, seasonPhase: 'offseason' })
   await db.trainingPlans.add({
     id: 'plan-1', title: 'Plan', repeatWeeks: 1, weekStart: '2026-11-30', completedDayIds: [], updatedAt: STAMP,
@@ -217,12 +217,38 @@ describe('import', () => {
   })
 
   it('rejects files from a newer version', async () => {
-    const result = await previewImport(asFile({ ...onlyFoodsAndMeals, version: 3 }))
+    const result = await previewImport(asFile({ ...onlyFoodsAndMeals, version: 4 }))
     expect(result).toEqual({ success: false, error: 'newer-version' })
   })
 
   it('rejects JSON that is not a backup', async () => {
     expect(await previewImport(asFile({ hello: 'world' }))).toEqual({ success: false, error: 'not-a-backup' })
+  })
+})
+
+describe('a backup from an older version', () => {
+  const oldProfile = {
+    id: 'primary-profile', targetCalories: 2000, targetMacros: { protein: 150, carbs: 200, fat: 60 },
+    allergens: ['nuts'], updatedAt: STAMP,
+  }
+  const oldRice = {
+    ...food('food-004'), name: 'Basmatireis, gekocht', calories: 130, protein: 2.7, carbs: 28.2, fat: 0.3, fiber: 0.4,
+    isCustom: false, allergenStatus: undefined, allergenTags: ['eggs'],
+  }
+
+  it('is repaired on import', async () => {
+    await importJson({ version: 2, exportedAt: STAMP, foods: [oldRice], profile: [oldProfile] }, 'overwrite')
+
+    expect((await db.foods.get('food-004'))?.allergenTags).toEqual([])
+    expect((await db.profile.get('primary-profile'))?.allergens).toEqual(['nuts', 'peanuts'])
+    expect((await db.settings.get('app-settings'))?.foodNotice?.addedAllergens).toEqual(['peanuts'])
+  })
+
+  it('reports no added allergen when the profile on this device is kept', async () => {
+    await db.profile.add({ ...oldProfile, updatedAt: '2026-12-20T00:00:00.000Z' } as never)
+    await importJson({ version: 2, exportedAt: STAMP, profile: [oldProfile] }, 'merge')
+
+    expect((await db.settings.get('app-settings'))?.foodNotice).toBeUndefined()
   })
 })
 

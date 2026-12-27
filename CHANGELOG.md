@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.7.7 – 2026-12-27
+
+### Fixed
+- Rice, blueberries, pork fillet and linseed were tagged as containing egg and carried the nutrients of eggs, because food names were matched by parts of words.
+- Foods are no longer changed when the app starts, so allergens you remove stay removed.
+- Open Food Facts products show realistic sodium and vitamin values. They were stored 1,000 or 1,000,000 times too small.
+- The barcode view shows vitamins B6 and C in mg.
+- A food with a serving size other than 100 g shows the same calories in the detail view as in the log.
+- The number of hidden foods is no longer always 0.
+- Search results stay in order of relevance.
+
+### Added
+- Allergens peanuts, shellfish and sesame. "Lactose" is now "Milk / lactose".
+- Every food records whether its allergen list is complete. With an allergy selected, the planner and balancer only use foods where it is. Search shows the others as "Allergens unknown".
+- Search says why foods are hidden and offers "Show anyway".
+- English names for the built-in foods.
+- An empty search field lists recently logged foods, then all foods.
+- "Enter per serving" in the food form; values are saved per 100 g.
+- Calcium, iron, selenium and vitamins for most built-in foods, from USDA FoodData Central.
+- The micronutrient view says how much of your food has data for each nutrient.
+
+### Changed
+- One-time update of stored foods (database version 15):
+  - Built-in foods you never edited are replaced. Your edits to the others are kept and allergens are only added.
+  - Guessed nutrients, costs and notes are removed from your own foods. Their allergen tags stay, so please check them.
+  - If you selected nuts or fish, peanuts or shellfish are selected too. The app tells you and you can undo it.
+- Your own foods start as "Allergens unknown". Edit a food and confirm its allergens to have it suggested again.
+- Looking up a barcode no longer saves the product. Use "Add to library".
+- Calories are required in the food form.
+- The low-FODMAP option is hidden unless you already use it, because it is not reliable yet.
+- New backup format (version 3). Older backups are updated the same way when imported; older app versions cannot read new ones.
+
 ## 0.7.6 – 2026-12-27
 
 ### Fixed

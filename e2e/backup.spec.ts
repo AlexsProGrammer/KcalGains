@@ -15,7 +15,7 @@ test('a backup restores data on a fresh profile after a preview and a confirmati
   const download = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Export Backup (.json)' }).click()
   const path = await (await download).path()
-  expect(JSON.parse(await readFile(path, 'utf8'))).toMatchObject({ version: 2, weightLogs: [weight] })
+  expect(JSON.parse(await readFile(path, 'utf8'))).toMatchObject({ version: 3, weightLogs: [weight] })
 
   const context = await browser.newContext({ ignoreHTTPSErrors: true })
   const fresh = await context.newPage()
