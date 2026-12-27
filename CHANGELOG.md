@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.7.6 – 2026-12-27
+
+### Fixed
+- The setup wizard can be finished. It stopped at "Body details" because it asked for the weight before showing the weight field.
+- On small screens the setup wizard can be scrolled, so its buttons stay reachable.
+- Running the wizard again no longer overwrites your training days or adds another plan unless you choose to.
+
+### Changed
+- Invalid or missing values are explained next to the field.
+- Finishing the wizard also saves your weight for today, so the trend starts right away.
+- Running the wizard again starts with your current values and offers "Create a starter plan", switched off if you already have a plan.
+- "Skip for now" is available on every step.
+- The wizard is available in German.
+- The wizard saves everything at once: if something fails, nothing is changed.
+
 ## 0.7.5 – 2026-12-27
 
 ### Fixed
