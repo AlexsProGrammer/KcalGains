@@ -98,6 +98,14 @@ describe('export', () => {
     expect(await snapshot()).toEqual(before)
   })
 
+  it('keeps type and duration of an edited workout log', async () => {
+    await db.workouts.add({ ...workoutLog, type: 'cardio', durationMinutes: 45, updatedAt: STAMP } as never)
+    const { payload } = await exportDatabaseToJson()
+    await db.workouts.clear()
+    await importJson(payload, 'overwrite')
+    expect(await db.workouts.toArray()).toMatchObject([{ type: 'cardio', durationMinutes: 45 }])
+  })
+
   it('restores weights, favourites and the unfinished workout in merge mode on an empty profile', async () => {
     await fillEverything()
     const { payload } = await exportDatabaseToJson()

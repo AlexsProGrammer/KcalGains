@@ -5,7 +5,8 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { ProgressBar, ProgressRing } from '@/components/ui/progress'
 import { db } from '@/db'
-import { useCurrentWeight, useDaySummary } from '@/hooks/useDaySummary'
+import { useCurrentWeight, useDayData, useDaySummary } from '@/hooks/useDaySummary'
+import { daysOnTarget, isOnTarget, loggingStreak } from '@/services/adherenceService'
 import { CompleteProfileCard } from '@/components/targets/CompleteProfileCard'
 import { TargetCalculation } from '@/components/targets/TargetCalculation'
 import { TrainingCaloriesNotice } from '@/components/targets/TrainingCaloriesNotice'
@@ -38,6 +39,7 @@ export function TodayPage() {
   const targets = ready?.target ?? { calories: '–', protein: '–', carbs: '–', fat: '–' }
   const weightKg = useCurrentWeight()
   const { trend } = useNutritionTrend(7)
+  const dayData = useDayData()
 
   const meals = useLiveQuery(() => db.meals.where('date').equals(selectedDate).toArray(), [selectedDate], []) as Meal[]
   const workoutCount = useLiveQuery(() => db.workouts.where('date').equals(selectedDate).count(), [selectedDate], 0)
@@ -50,8 +52,9 @@ export function TodayPage() {
 
   const caloriesRemaining = Math.round(ready?.remaining.calories ?? 0)
   const calorieProgress = ready ? Math.min((totals.calories / Math.max(ready.target.calories, 1)) * 100, 100) : 0
-  const onTarget = (day: (typeof trend)[number]) => day.targetCalories !== undefined && day.caloriesConsumed >= day.targetCalories * 0.8
-  const streakValue = trend.filter(onTarget).length
+  const onTarget = (day: (typeof trend)[number]) => isOnTarget(day.caloriesConsumed, day.targetCalories)
+  const onTargetDays = daysOnTarget(trend)
+  const streak = dayData ? loggingStreak(dayData.mealsByDate, dayData.today) : 0
 
   const groupedMeals = mealOrder.map((mealType) => ({ mealType, meals: meals.filter((meal) => meal.mealType === mealType) }))
 
@@ -124,13 +127,14 @@ export function TodayPage() {
     if (settings.todayHero === 'stats') {
       return (
         <Card>
-          <CardContent className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
+          <CardContent className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-7">
             {[
               [t.today.calories, `${totals.calories}/${targets.calories}`],
               [t.today.protein, `${totals.protein}/${targets.protein}g`],
               [t.today.carbs, `${totals.carbs}/${targets.carbs}g`],
               [t.common.fat, `${totals.fat}/${targets.fat}g`],
-              [t.today.streak, `${streakValue}/7d`],
+              [t.today.daysOnTarget, `${onTargetDays}/7`],
+              [t.today.streak, `${streak} ${t.common.days}`],
               [t.train.sessions, `${workoutCount}`],
             ].map(([label, value]) => (
               <div key={label} className="min-w-0 rounded-xl border border-line bg-surface-0 p-3">
@@ -150,7 +154,8 @@ export function TodayPage() {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-[10px] uppercase tracking-[0.14em] text-accent-text">{t.today.adherence}</p>
-                <h3 className="mt-2 text-2xl font-semibold text-ink-hi">{streakValue}/7</h3>
+                <h3 className="mt-2 text-2xl font-semibold text-ink-hi">{onTargetDays}/7 {t.today.daysOnTarget}</h3>
+                <p className="num text-sm text-ink-mid">{t.today.streak}: {streak} {t.common.days}</p>
               </div>
               <Trophy className="h-9 w-9 text-accent-text" />
             </div>
@@ -188,17 +193,17 @@ export function TodayPage() {
           </div>
 
           <div className="w-full max-w-md space-y-3">
-            {[
-              [t.today.protein, totals.protein, targets.protein],
-              [t.today.carbs, totals.carbs, targets.carbs],
-              [t.common.fat, totals.fat, targets.fat],
-            ].map(([label, current, target]) => (
-              <div key={label as string}>
+            {([
+              ['protein', t.today.protein, totals.protein, targets.protein],
+              ['carbs', t.today.carbs, totals.carbs, targets.carbs],
+              ['fat', t.common.fat, totals.fat, targets.fat],
+            ] as const).map(([macro, label, current, target]) => (
+              <div key={macro}>
                 <div className="mb-1 flex items-center justify-between text-xs text-ink-mid">
                   <span>{label}</span>
                   <span className="num">{current}/{target}g</span>
                 </div>
-                <ProgressBar value={Number(current) / Math.max(Number(target), 1) * 100} color="accent" />
+                <ProgressBar value={Number(current) / Math.max(Number(target), 1) * 100} color={macro} />
               </div>
             ))}
           </div>
@@ -305,7 +310,8 @@ export function TodayPage() {
           <CardContent className="space-y-3 text-sm">
             <div className="flex items-center justify-between"><span className="text-ink-mid">{t.today.tdee}</span><span className="num text-ink-hi">{ready?.tdee ?? '–'}</span></div>
             <div className="flex items-center justify-between"><span className="text-ink-mid">{t.today.weight}</span><span className="num text-ink-hi">{weightKg ?? '--'} kg</span></div>
-            <div className="flex items-center justify-between"><span className="text-ink-mid">{t.today.streak}</span><span className="num text-ink-hi">{streakValue} {t.common.days}</span></div>
+            <div className="flex items-center justify-between"><span className="text-ink-mid">{t.today.daysOnTarget}</span><span className="num text-ink-hi">{onTargetDays}/7</span></div>
+            <div className="flex items-center justify-between"><span className="text-ink-mid">{t.today.streak}</span><span className="num text-ink-hi">{streak} {t.common.days}</span></div>
           </CardContent>
         </Card>
 

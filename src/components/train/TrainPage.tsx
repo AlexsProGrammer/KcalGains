@@ -5,74 +5,22 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { StatCard } from '@/components/ui/stat-card'
 import { PlanSection } from '@/components/train/PlanSection'
+import { WorkoutEditorDialog } from '@/components/workout/WorkoutEditorDialog'
+import { useToday } from '@/hooks/useToday'
 import { db } from '@/db'
 import { useT } from '@/i18n'
-import { WorkoutSchema } from '@/schemas/workout.schema'
-import type { Workout } from '@/types'
-import { parseDateKey, toDateKey } from '@/utils/dates'
+import { countedExercises, totalsOf, weekSummary, type StoredWorkout } from '@/services/volumeCalculatorService'
+import { parseDateKey } from '@/utils/dates'
 import { deleteWithUndo } from '@/services/deleteWithUndo'
 
-function normalizeWorkoutSets(workout: Record<string, any>) {
-  const directSets = Array.isArray(workout?.sets) ? workout.sets : []
-
-  if (directSets.length > 0) {
-    return directSets
-  }
-
-  if (!Array.isArray(workout?.exercises)) {
-    return []
-  }
-
-  return workout.exercises.flatMap((exercise: any) => {
-    if (!exercise || !Array.isArray(exercise.sets)) {
-      return []
-    }
-
-    return exercise.sets.map((set: any) => ({
-      weight: Number(set?.weight ?? set?.weightKg ?? 0),
-      reps: Number(set?.reps ?? 0),
-      rpe: set?.rpe,
-    }))
-  })
-}
-
-function formatDisplayDate(value: string) {
-  return new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' }).format(parseDateKey(value))
-}
-
 export function TrainPage() {
-  const { t } = useT()
-  const [editingWorkoutId, setEditingWorkoutId] = useState<string | null>(null)
-  const [editDraft, setEditDraft] = useState<{ date: string; type: Workout['type']; durationMinutes: string } | null>(null)
-  const recentWorkouts = useLiveQuery(async () => {
-    const logs = await db.workouts.toArray()
-    return logs
-      .map((workout) => {
-        const normalizedSets = normalizeWorkoutSets(workout as Record<string, any>)
-        return {
-          ...workout,
-          sets: normalizedSets,
-          title: workout.title ?? 'Workout',
-          type: workout.type ?? 'strength',
-          date: workout.date ?? toDateKey(),
-          durationMinutes: Number(workout.durationMinutes ?? 0),
-        } as Workout
-      })
-      .sort((a, b) => b.date.localeCompare(a.date))
-      .slice(0, 3)
-  }, [], []) as Workout[]
+  const { t, locale, formatNumber } = useT()
+  const today = useToday()
+  const [editing, setEditing] = useState<StoredWorkout | null>(null)
+  const workouts = useLiveQuery(async () => (await db.workouts.toArray()) as unknown as StoredWorkout[], [], [])
 
-  const summary = useMemo(() => {
-    const totalSets = recentWorkouts.reduce((sum, workout) => sum + (Array.isArray(workout.sets) ? workout.sets.length : 0), 0)
-    const totalVolume = recentWorkouts.reduce((sum, workout) =>
-      sum + (Array.isArray(workout.sets) ? workout.sets.reduce((setTotal, set) => setTotal + Number(set.weight ?? 0) * Number(set.reps ?? 0), 0) : 0), 0)
-
-    return {
-      totalSets,
-      totalVolume,
-      sessions: recentWorkouts.length,
-    }
-  }, [recentWorkouts])
+  const recentWorkouts = useMemo(() => [...workouts].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3), [workouts])
+  const week = useMemo(() => weekSummary(workouts, today), [workouts, today])
 
   return (
     <div className="space-y-4">
@@ -94,99 +42,30 @@ export function TrainPage() {
             </div>
           ) : (
             recentWorkouts.map((workout) => {
-              const isEditing = editingWorkoutId === workout.id
-              const sets = Array.isArray(workout.sets) ? workout.sets.length : 0
-              const volume = Array.isArray(workout.sets)
-                ? workout.sets.reduce((sum, set) => sum + Number(set.weight ?? 0) * Number(set.reps ?? 0), 0)
-                : 0
+              const totals = totalsOf(countedExercises(workout))
+              const title = workout.title || t.train.workoutTitle
 
               return (
                 <div key={workout.id} className="rounded-xl border border-line bg-surface-0 p-4">
                   <div className="flex items-center justify-between gap-3">
                     <div>
-                      <p className="text-sm font-medium text-ink-hi">{workout.title}</p>
-                      <p className="text-[11px] text-ink-mid">{formatDisplayDate(workout.date)}</p>
+                      <p className="text-sm font-medium text-ink-hi">{title}</p>
+                      <p className="text-[11px] text-ink-mid">{parseDateKey(workout.date).toLocaleDateString(locale, { month: 'short', day: 'numeric' })}</p>
                     </div>
-                    <span className="num rounded-full bg-accent/10 px-2 py-1 text-xs text-accent-text">{sets} {t.train.sets}</span>
+                    <span className="num rounded-full bg-accent/10 px-2 py-1 text-xs text-accent-text">{totals.sets} {t.train.sets}</span>
                   </div>
 
-                  {isEditing ? (
-                    <div className="mt-3 space-y-3 rounded-lg border border-line bg-surface-1 p-3">
-                      <div className="grid gap-3 sm:grid-cols-3">
-                        <label className="text-[10px] uppercase tracking-[0.12em] text-ink-low">
-                          {t.common.date}
-                          <input
-                            type="date"
-                            value={editDraft?.date ?? workout.date}
-                            onChange={(event) => setEditDraft((current) => current ? { ...current, date: event.target.value } : current)}
-                            className="mt-1 min-h-9 w-full rounded-md border border-line bg-surface-0 px-2 text-sm text-ink-hi"
-                          />
-                        </label>
-                        <label className="text-[10px] uppercase tracking-[0.12em] text-ink-low">
-                          {t.common.type}
-                          <select
-                            value={editDraft?.type ?? workout.type}
-                            onChange={(event) => setEditDraft((current) => current ? { ...current, type: event.target.value as Workout['type'] } : current)}
-                            className="mt-1 min-h-9 w-full rounded-md border border-line bg-surface-0 px-2 text-sm text-ink-hi"
-                          >
-                            <option value="strength">{t.train.strength}</option>
-                            <option value="cardio">{t.train.cardio}</option>
-                            <option value="other">{t.train.other}</option>
-                          </select>
-                        </label>
-                        <label className="text-[10px] uppercase tracking-[0.12em] text-ink-low">
-                          {t.common.duration}
-                          <input
-                            type="number"
-                            min="0"
-                            step="1"
-                            value={editDraft?.durationMinutes ?? String(workout.durationMinutes ?? '')}
-                            onChange={(event) => setEditDraft((current) => current ? { ...current, durationMinutes: event.target.value } : current)}
-                            className="mt-1 min-h-9 w-full rounded-md border border-line bg-surface-0 px-2 text-sm text-ink-hi"
-                          />
-                        </label>
-                      </div>
-
-                      <div className="flex justify-end gap-2">
-                        <Button type="button" variant="secondary" size="sm" onClick={() => {
-                          setEditingWorkoutId(null)
-                          setEditDraft(null)
-                        }}>{t.common.cancel}</Button>
-                        <Button type="button" size="sm" onClick={async () => {
-                          if (!editDraft) return
-                          const patch = WorkoutSchema.pick({ date: true, type: true, durationMinutes: true }).safeParse({
-                            date: editDraft.date,
-                            type: editDraft.type,
-                            durationMinutes: editDraft.durationMinutes ? Number(editDraft.durationMinutes) : 0,
-                          })
-                          if (!patch.success) return
-                          // `update`, not `put`: keeps the exercises and the plan day of a logged workout.
-                          await db.workouts.update(workout.id, patch.data)
-                          setEditingWorkoutId(null)
-                          setEditDraft(null)
-                        }}>{t.common.save}</Button>
-                      </div>
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-[11px] text-ink-mid">
+                    <div className="flex flex-wrap gap-3">
+                      <span>{t.train[workout.type ?? 'strength']}</span>
+                      <span className="num">{formatNumber(totals.volume)} {t.common.kg}</span>
+                      {workout.durationMinutes ? <span className="num">{workout.durationMinutes} {t.common.minutes}</span> : null}
                     </div>
-                  ) : (
-                    <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-[11px] text-ink-mid">
-                      <div className="flex flex-wrap gap-3">
-                        <span>{workout.type}</span>
-                        <span>{volume} kg · reps</span>
-                        <span>{workout.durationMinutes ?? 0} min</span>
-                      </div>
-                      <div className="flex gap-2">
-                        <Button type="button" variant="secondary" size="sm" onClick={() => {
-                          setEditingWorkoutId(workout.id)
-                          setEditDraft({
-                            date: workout.date,
-                            type: workout.type,
-                            durationMinutes: String(workout.durationMinutes ?? ''),
-                          })
-                        }}>{t.train.edit}</Button>
-                        <Button type="button" variant="ghost" size="sm" onClick={() => void deleteWithUndo(db.workouts, workout, workout.title ?? t.train.workoutTitle)}>{t.train.delete}</Button>
-                      </div>
+                    <div className="flex gap-2">
+                      <Button type="button" variant="secondary" size="sm" onClick={() => setEditing(workout)}>{t.train.edit}</Button>
+                      <Button type="button" variant="ghost" size="sm" onClick={() => void deleteWithUndo(db.workouts, workout as never, title)}>{t.train.delete}</Button>
                     </div>
-                  )}
+                  </div>
                 </div>
               )
             })
@@ -194,11 +73,16 @@ export function TrainPage() {
         </CardContent>
       </Card>
 
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3">
-        <StatCard icon={<Dumbbell />} label={t.train.sessions} value={summary.sessions} />
-        <StatCard icon={<Flame />} label={t.train.volume} value={summary.totalVolume} />
-        <StatCard icon={<Clock3 />} label={t.train.sets} value={summary.totalSets} />
-      </div>
+      <section className="space-y-2">
+        <h3 className="text-sm font-medium text-ink-hi">{t.train.thisWeek}</h3>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3">
+          <StatCard icon={<Dumbbell />} label={t.train.sessions} value={week.sessions} />
+          <StatCard icon={<Flame />} label={t.stats.volumeKg} value={formatNumber(week.volume)} />
+          <StatCard icon={<Clock3 />} label={t.train.sets} value={week.sets} />
+        </div>
+      </section>
+
+      {editing ? <WorkoutEditorDialog workout={editing} onClose={() => setEditing(null)} /> : null}
     </div>
   )
 }

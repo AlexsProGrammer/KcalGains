@@ -1,6 +1,7 @@
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { useT } from '@/i18n'
 import { useNutritionTrend } from '@/hooks/useNutritionTrend'
+import { AXIS_COLOR, GRID_COLOR, MACRO_COLORS, TOOLTIP_STYLE } from '@/theme/chartColors'
 import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 
 type MacroTrendChartProps = {
@@ -32,13 +33,13 @@ export function MacroTrendChart({ days = 30 }: MacroTrendChartProps) {
           <div className="h-56">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={trend} margin={{ top: 5, right: 30, left: 0, bottom: 5 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
-                <XAxis dataKey="date" tick={{ fontSize: 10 }} stroke="#94a3b8" />
-                <YAxis tick={{ fontSize: 10 }} stroke="#94a3b8" />
-                <Tooltip contentStyle={{ backgroundColor: '#0f172a', border: '1px solid #334155' }} />
+                <CartesianGrid strokeDasharray="3 3" stroke={GRID_COLOR} />
+                <XAxis dataKey="date" tick={{ fontSize: 10 }} stroke={AXIS_COLOR} />
+                <YAxis tick={{ fontSize: 10 }} stroke={AXIS_COLOR} />
+                <Tooltip contentStyle={TOOLTIP_STYLE} />
                 <Legend />
-                <Line type="monotone" dataKey="caloriesConsumed" stroke="#f59e0b" strokeWidth={2} name={t.progress.calories} dot={false} />
-                <Line type="monotone" dataKey="targetCalories" stroke="#f59e0b" strokeWidth={1} strokeDasharray="5 5" name={t.progress.targetKcal} dot={false} />
+                <Line type="monotone" dataKey="caloriesConsumed" stroke="rgb(var(--accent-400))" strokeWidth={2} name={t.progress.calories} dot={false} />
+                <Line type="monotone" dataKey="targetCalories" stroke="rgb(var(--accent-400))" strokeWidth={1} strokeDasharray="5 5" name={t.progress.targetKcal} dot={false} />
               </LineChart>
             </ResponsiveContainer>
           </div>
@@ -46,14 +47,14 @@ export function MacroTrendChart({ days = 30 }: MacroTrendChartProps) {
           <div className="h-56">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={trend} margin={{ top: 5, right: 30, left: 0, bottom: 5 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
-                <XAxis dataKey="date" tick={{ fontSize: 10 }} stroke="#94a3b8" />
-                <YAxis tick={{ fontSize: 10 }} stroke="#94a3b8" />
-                <Tooltip contentStyle={{ backgroundColor: '#0f172a', border: '1px solid #334155' }} />
+                <CartesianGrid strokeDasharray="3 3" stroke={GRID_COLOR} />
+                <XAxis dataKey="date" tick={{ fontSize: 10 }} stroke={AXIS_COLOR} />
+                <YAxis tick={{ fontSize: 10 }} stroke={AXIS_COLOR} />
+                <Tooltip contentStyle={TOOLTIP_STYLE} />
                 <Legend />
-                <Bar dataKey="proteinConsumed" stackId="a" fill="#06b6d4" name={t.progress.proteinGrams} />
-                <Bar dataKey="carbsConsumed" stackId="a" fill="#ec4899" name={t.progress.carbsGrams} />
-                <Bar dataKey="fatConsumed" stackId="a" fill="#f97316" name={t.progress.fatGrams} />
+                <Bar dataKey="proteinConsumed" stackId="a" fill={MACRO_COLORS.protein} name={t.progress.proteinGrams} />
+                <Bar dataKey="carbsConsumed" stackId="a" fill={MACRO_COLORS.carbs} name={t.progress.carbsGrams} />
+                <Bar dataKey="fatConsumed" stackId="a" fill={MACRO_COLORS.fat} name={t.progress.fatGrams} />
               </BarChart>
             </ResponsiveContainer>
           </div>

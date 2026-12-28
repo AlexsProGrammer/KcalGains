@@ -1,79 +1,95 @@
-import { useState } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { useState, type FormEvent } from 'react'
+import { useSelectedDay } from '@/components/app-shell/SelectedDay'
 import { Button } from '@/components/ui/button'
-import { saveWeight } from '@/services/weightService'
-import { useToday } from '@/hooks/useToday'
 import { Dialog, DialogClose } from '@/components/ui/dialog'
+import { Field, TextInput } from '@/components/ui/field'
 import { showToast } from '@/components/ui/toastStore'
+import { db } from '@/db'
 import { useT } from '@/i18n'
+import { weightId } from '@/schemas/weightLog.schema'
+import { saveWeight } from '@/services/weightService'
+import type { WeightEntry } from '@/types'
 
 type WeightQuickAddModalProps = {
   open: boolean
   onClose: () => void
+  /** The selected day when left out. */
   defaultDate?: string
+  /** Edits this entry; changing its date moves it. */
+  entry?: WeightEntry
 }
 
-export function WeightQuickAddModal({ open, onClose, defaultDate }: WeightQuickAddModalProps) {
-  const { t } = useT()
-  const today = useToday()
-  // Empty until the user picks a date, so the default follows the selected day.
-  const [pickedDate, setDate] = useState('')
-  const date = pickedDate || defaultDate || today
-  const [weightKg, setWeightKg] = useState('')
-  const [note, setNote] = useState('')
+export function WeightQuickAddModal({ open, ...props }: WeightQuickAddModalProps) {
+  // Mounted while open, so that every opening starts with the current day and stored values.
+  return open ? <WeightForm {...props} /> : null
+}
+
+function WeightForm({ onClose, defaultDate, entry }: Omit<WeightQuickAddModalProps, 'open'>) {
+  const { t, formatNumber } = useT()
+  const selectedDay = useSelectedDay()
+  const [pickedDate, setDate] = useState<string | null>(null)
+  // `null` shows the stored value of the day.
+  const [typedWeight, setWeight] = useState<string | null>(null)
+  const [typedNote, setNote] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const date = pickedDate ?? entry?.date ?? defaultDate ?? selectedDay.dateKey
 
-  function close() {
-    setDate('')
-    setWeightKg('')
-    setNote('')
-    setError(null)
-    onClose()
-  }
+  const stored = useLiveQuery(async () => ({ date, entry: await db.weightLogs.where('date').equals(date).first() }), [date])
+  const source = entry ?? (stored?.date === date ? stored.entry : undefined)
+  const weight = typedWeight ?? (source ? String(source.weightKg) : '')
+  const note = typedNote ?? source?.note ?? ''
 
-  async function handleSave() {
+  async function save(event: FormEvent) {
+    event.preventDefault()
     setError(null)
+
+    // A comma is the decimal sign in many languages.
+    const weightKg = weight.trim() === '' ? NaN : Number(weight.trim().replace(',', '.'))
 
     try {
-      const entry = await saveWeight(date, Number(weightKg), note.trim() || undefined)
-      showToast(t.common.weightSaved.replace('{weight}', entry.weightKg.toFixed(1)).replace('{date}', entry.date))
-      close()
+      // `undefined` keeps the stored note, which may not have loaded yet.
+      const saved = await db.transaction('rw', db.weightLogs, async () => {
+        if (!entry || date === entry.date) return saveWeight(date, weightKg, typedNote ?? entry?.note)
+        // The date is part of the ID. An entry of the target day is not overwritten.
+        if (await db.weightLogs.get(weightId(date))) return null
+        await db.weightLogs.delete(entry.id)
+        return saveWeight(date, weightKg, typedNote ?? entry.note)
+      })
+      if (!saved) return setError(t.targets.weightDateTaken)
+      showToast(t.common.weightSaved.replace('{weight}', formatNumber(saved.weightKg)).replace('{date}', saved.date))
+      onClose()
     } catch {
-      setError('Enter a valid weight between 30 and 350 kg.')
+      setError(t.weight.error)
     }
   }
 
   return (
     <Dialog
-      open={open}
-      onClose={close}
+      open
+      onClose={onClose}
       size="sm"
-      title="Log weight"
-      dirty={Boolean(pickedDate || weightKg || note)}
+      title={entry ? t.weight.editTitle : t.weight.title}
+      dirty={pickedDate !== null || typedWeight !== null || typedNote !== null}
       footer={
         <>
           <DialogClose asChild><Button type="button" variant="secondary">{t.common.cancel}</Button></DialogClose>
-          <Button type="button" onClick={() => void handleSave()}>Save weight</Button>
+          <Button type="submit" form="weight-form">{t.weight.save}</Button>
         </>
       }
     >
-        <div className="space-y-3">
-          <label className="block text-sm text-ink-mid">
-            <span className="mb-1 block text-xs uppercase tracking-[0.12em] text-ink-low">Date</span>
-            <input type="date" value={date} onChange={(event) => setDate(event.target.value)} className="min-h-10 w-full rounded-md border border-line bg-surface-0 px-3 text-ink-hi" />
-          </label>
-
-          <label className="block text-sm text-ink-mid">
-            <span className="mb-1 block text-xs uppercase tracking-[0.12em] text-ink-low">Weight (kg)</span>
-            <input type="number" min="30" max="350" step="0.1" value={weightKg} onChange={(event) => setWeightKg(event.target.value)} placeholder="80.0" className="min-h-10 w-full rounded-md border border-line bg-surface-0 px-3 text-ink-hi" />
-          </label>
-
-          <label className="block text-sm text-ink-mid">
-            <span className="mb-1 block text-xs uppercase tracking-[0.12em] text-ink-low">Note</span>
-            <input type="text" value={note} onChange={(event) => setNote(event.target.value)} placeholder="Morning" className="min-h-10 w-full rounded-md border border-line bg-surface-0 px-3 text-ink-hi" />
-          </label>
-
-          {error ? <p className="text-sm text-red-400">{error}</p> : null}
-        </div>
+      <form id="weight-form" className="space-y-3" onSubmit={(event) => void save(event)} noValidate>
+        <Field label={t.common.date}>
+          <TextInput type="date" value={date} onChange={(event) => setDate(event.target.value)} />
+        </Field>
+        <Field label={t.weight.label}>
+          <TextInput inputMode="decimal" value={weight} aria-invalid={Boolean(error)} onChange={(event) => setWeight(event.target.value)} placeholder="80.0" />
+        </Field>
+        <Field label={t.weight.note}>
+          <TextInput value={note} onChange={(event) => setNote(event.target.value)} placeholder={t.weight.notePlaceholder} />
+        </Field>
+        {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
+      </form>
     </Dialog>
   )
 }

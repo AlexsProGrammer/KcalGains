@@ -30,7 +30,7 @@ export function WeightTrendChart({ days = 30 }: WeightTrendChartProps) {
           }
         />
         <CardContent>
-          <div className="h-56">{visibleData.length > 0 ? <ResponsiveContainer width="100%" height="100%"><LineChart data={visibleData}><XAxis dataKey="date" tick={{ fontSize: 10 }} /><YAxis domain={['auto', 'auto']} tick={{ fontSize: 10 }} /><Tooltip /><Line type="monotone" dataKey="weightKg" stroke="#94a3b8" strokeWidth={1} dot={{ r: 2, fill: '#94a3b8' }} name={t.progress.rawWeight} /><Line type="monotone" dataKey="smoothedWeightKg" stroke="rgb(var(--accent-400))" strokeWidth={3} dot={false} name={t.progress.emaTrend} /></LineChart></ResponsiveContainer> : <p className="py-16 text-center text-sm text-slate-600">{t.progress.addWeightEmpty}</p>}</div>
+          <div className="h-56">{visibleData.length > 0 ? <ResponsiveContainer width="100%" height="100%"><LineChart data={visibleData}><XAxis dataKey="date" tick={{ fontSize: 10 }} /><YAxis domain={['auto', 'auto']} tick={{ fontSize: 10 }} /><Tooltip /><Line type="monotone" dataKey="weightKg" stroke="rgb(var(--ink-mid))" strokeWidth={1} dot={{ r: 2, fill: 'rgb(var(--ink-mid))' }} name={t.progress.rawWeight} /><Line type="monotone" dataKey="smoothedWeightKg" stroke="rgb(var(--accent-400))" strokeWidth={3} dot={false} name={t.progress.emaTrend} /></LineChart></ResponsiveContainer> : <p className="py-16 text-center text-sm text-slate-600">{t.progress.addWeightEmpty}</p>}</div>
         </CardContent>
       </Card>
       <WeightQuickAddModal open={quickAddOpen} onClose={() => setQuickAddOpen(false)} />

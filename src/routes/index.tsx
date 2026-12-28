@@ -1,4 +1,4 @@
-import { Component, Suspense, lazy } from 'react'
+import { Component, Suspense } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { AppShell } from '@/components/app-shell/AppShell'
 import { MorePage } from '@/components/more/MorePage'
@@ -9,8 +9,6 @@ import { TrainPage } from '@/components/train/TrainPage'
 import { PlansPage } from '@/components/train/PlansPage'
 import { ProgressPage } from '@/components/progress/ProgressPage'
 import { Button } from '@/components/ui/button'
-
-const App = lazy(() => import('@/App'))
 
 class RouteErrorBoundary extends Component<{ children: React.ReactNode }, { hasError: boolean }> {
   constructor(props: { children: React.ReactNode }) {

@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.7.13 – 2026-12-29
+
+### Please check after updating
+- Training statistics count **ticked sets** only, without warm-up sets. A workout finished without ticking its sets shows no volume; tap it in the history to tick them.
+- "Streak" now means consecutive days with food logged. The old value is replaced by "Days on target": days within ±10% of your calorie target, out of the last seven. Days far above the target no longer count.
+
+### Added
+- A weekly training chart on Progress, for volume or number of sets, filtered by exercise or muscle group. It follows the 7/30/90-day choice.
+- While training: "Last time", the estimated 1RM (up to 12 reps) and "New record". Records are also marked in the workout history.
+- History lists for meals, workouts, weight and your own foods: newest first, grouped by month, 20 at a time and limited to the chosen period. Tapping an entry opens its editor, "Add" opens the same editor empty, and deleting can be undone.
+- Workouts can be edited with their exercises and sets, from Progress and Train.
+
+### Changed
+- The numbers on Train cover this week instead of the last three workouts.
+- The history entries no longer have fields that save when you leave them.
+- Each macro has one colour in all charts and bars.
+- The unused old start page was removed.
+
+### Fixed
+- The weight dialog uses the selected day, fills in that day's entry, saves with Enter and accepts "80,5". It no longer keeps an old date or message.
+- A macro with 0 no longer changes the colours of the others.
+
 ## 0.7.12 – 2026-12-28
 
 ### Fixed

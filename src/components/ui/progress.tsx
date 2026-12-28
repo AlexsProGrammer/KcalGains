@@ -5,10 +5,13 @@ import { twMerge } from 'tailwind-merge'
 type ProgressBarProps = HTMLAttributes<HTMLDivElement> & {
   value: number
   max?: number
-  color?: 'accent' | 'success' | 'warning' | 'danger'
+  color?: 'accent' | 'success' | 'warning' | 'danger' | 'protein' | 'carbs' | 'fat'
 }
 
 const colorMap = {
+  protein: 'bg-macro-protein',
+  carbs: 'bg-macro-carbs',
+  fat: 'bg-macro-fat',
   accent: 'bg-accent-fill',
   success: 'bg-success',
   warning: 'bg-warning',

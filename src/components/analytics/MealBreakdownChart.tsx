@@ -7,6 +7,7 @@ import type { Meal } from '@/types'
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts'
 import { useToday } from '@/hooks/useToday'
 import { addDays } from '@/utils/dates'
+import { macroSlices, TOOLTIP_STYLE } from '@/theme/chartColors'
 
 function getRangeDates(days: number | 'all', meals: Meal[], endKey: string) {
   const uniqueDates = [...new Set(meals.map((meal) => meal.date).filter(Boolean))].sort()
@@ -60,13 +61,8 @@ export function MealBreakdownChart({ days = 30 }: { days?: number | 'all' }) {
     }
   }, [meals, periodDates])
 
-  const breakdownData = [
-    { name: 'Protein', value: Math.round((macroAverage.protein || 0) * 4) },
-    { name: 'Carbs', value: Math.round((macroAverage.carbs || 0) * 4) },
-    { name: 'Fat', value: Math.round((macroAverage.fat || 0) * 9) },
-  ].filter((item) => item.value > 0)
+  const breakdownData = macroSlices(macroAverage).map((slice) => ({ ...slice, name: t.progress[slice.key] }))
 
-  const COLORS = ['#06b6d4', '#ec4899', '#f97316']
   const label = days === 'all' ? t.progress.allTime : `${days}d`
 
   return (
@@ -80,10 +76,10 @@ export function MealBreakdownChart({ days = 30 }: { days?: number | 'all' }) {
             <div className="h-48 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
-                  <Pie data={breakdownData} cx="50%" cy="50%" labelLine={false} label={({ name, value }) => `${name} ${value}`} outerRadius={80} fill="#8884d8" dataKey="value">
-                    {breakdownData.map((_, index) => <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />)}
+                  <Pie data={breakdownData} cx="50%" cy="50%" labelLine={false} label={({ name, value }) => `${name} ${value}`} outerRadius="60%" fill="#8884d8" dataKey="value">
+                    {breakdownData.map((slice) => <Cell key={slice.key} fill={slice.color} />)}
                   </Pie>
-                  <Tooltip formatter={(value: number) => `${value} kcal/day`} />
+                  <Tooltip contentStyle={TOOLTIP_STYLE} formatter={(value: number) => t.progress.kcalPerDay.replace('{value}', String(value))} />
                 </PieChart>
               </ResponsiveContainer>
             </div>
@@ -91,15 +87,15 @@ export function MealBreakdownChart({ days = 30 }: { days?: number | 'all' }) {
             <div className="grid grid-cols-3 gap-4 text-center">
               <div className="rounded-md bg-slate-900 p-3">
                 <p className="text-xs text-slate-400">{t.progress.protein}</p>
-                <p className="text-lg font-semibold text-cyan-400">{macroAverage.protein.toFixed(1)}g</p>
+                <p className="text-lg font-semibold text-macro-protein">{macroAverage.protein.toFixed(1)}g</p>
               </div>
               <div className="rounded-md bg-slate-900 p-3">
                 <p className="text-xs text-slate-400">{t.progress.carbs}</p>
-                <p className="text-lg font-semibold text-pink-400">{macroAverage.carbs.toFixed(1)}g</p>
+                <p className="text-lg font-semibold text-macro-carbs">{macroAverage.carbs.toFixed(1)}g</p>
               </div>
               <div className="rounded-md bg-slate-900 p-3">
                 <p className="text-xs text-slate-400">{t.progress.fat}</p>
-                <p className="text-lg font-semibold text-orange-400">{macroAverage.fat.toFixed(1)}g</p>
+                <p className="text-lg font-semibold text-macro-fat">{macroAverage.fat.toFixed(1)}g</p>
               </div>
             </div>
 

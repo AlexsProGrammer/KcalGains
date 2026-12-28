@@ -59,5 +59,8 @@ export const WorkoutLogSchema = z.object({
   exercises: z.array(LoggedExerciseSchema),
   estimatedCaloriesBurned: z.number().nonnegative().optional(),
   plan: PlanReferenceSchema.optional(),
+  /** Set when a workout is edited in the history; the logger leaves them out. */
+  type: z.enum(['strength', 'cardio', 'other']).optional(),
+  durationMinutes: z.number().nonnegative().optional(),
   updatedAt: z.string().optional(),
 })
