@@ -7,7 +7,12 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Field, SelectInput } from '@/components/ui/field'
 import { db } from '@/db'
-import { useDaySummary } from '@/hooks/useDaySummary'
+import { RemainingBasis } from '@/components/planner/RemainingBasis'
+import { useDayData } from '@/hooks/useDaySummary'
+import { summarizeDay } from '@/services/daySummaryService'
+import { costOfMeals } from '@/services/mealCost'
+import { MEAL_TYPES, mealTypeForTime, type MealType } from '@/services/mealItems'
+import { MIN_PLANNABLE_KCAL, mealShare, openMealTypes, splitTargetsForMeal } from '@/services/mealPlannerService'
 import { useMealBalancer } from '@/hooks/useMealBalancer'
 import { useMealLogger } from '@/hooks/useMealLogger'
 import { useSelectedDay } from '@/components/app-shell/SelectedDay'
@@ -28,20 +33,31 @@ export function BalancerContainer() {
   const { profile: currentProfile } = useProfile()
   const foods = useLiveQuery(() => db.foods.orderBy('name').toArray(), [], [])
   const { dateKey, isToday } = useSelectedDay()
-  const summary = useDaySummary(dateKey)
-  const target = summary.status === 'ready' ? summary.target : undefined
-  const balancer = useMealBalancer({ maxBudget: currentProfile?.budgetPerDay })
+  const data = useDayData()
+  const summary = data ? summarizeDay(data, dateKey) : undefined
+  const ready = summary?.status === 'ready' ? summary : undefined
+  const dayMeals = data?.mealsByDate.get(dateKey) ?? []
+  const balancer = useMealBalancer()
   const { commitBalancedMealToLog } = useMealLogger()
-  const [mealType, setMealType] = useState<'breakfast' | 'lunch' | 'dinner' | 'snack'>('lunch')
+  const [mealType, setMealType] = useState<MealType>(mealTypeForTime)
   const [proteinFocus, setProteinFocus] = useState(50)
+  const [saving, setSaving] = useState(false)
   const filteredFoodPool = filterFoodsByProfile(foods, currentProfile)
   const names = new Map(balancer.selectedFoods.map((food) => [food.id, foodName(food, locale)]))
   const foodMap = new Map(foods.map((food) => [food.id, food]))
+  const grams = new Map(balancer.result?.solution.map((item) => [item.foodId, item.grams]))
+
+  const openTypes = openMealTypes(dayMeals.map((meal) => meal.mealType))
+  const share = ready ? splitTargetsForMeal(ready.remaining, mealType, openTypes) : undefined
+  const budgetRest = Math.max(0, (currentProfile?.budgetPerDay ?? 15) - costOfMeals(dayMeals, foodMap))
+  const suggested = share ? { ...share, maxBudget: Number((budgetRest * mealShare(mealType, openTypes)).toFixed(2)) } : undefined
+  const suggestedKey = JSON.stringify(suggested)
 
   useEffect(() => {
-    if (!target) return
-    balancer.setTargets({ ...target, maxBudget: currentProfile?.budgetPerDay ?? 15 })
-  }, [target?.calories, target?.protein, target?.carbs, target?.fat, currentProfile?.budgetPerDay])
+    if (!suggested) return
+    // A budget that was switched off stays off.
+    balancer.suggestTargets(suggested)
+  }, [suggestedKey])
 
   useEffect(() => {
     const template = readBalancerTemplateFromSession()
@@ -87,13 +103,59 @@ export function BalancerContainer() {
   }
 
   async function logMeal(force = false) {
-    if (!balancer.result || (!force && balancer.result.status === 'infeasible')) return
+    if (saving || !balancer.result || (!force && balancer.result.status === 'infeasible')) return
+    setSaving(true)
     try {
       announceLogged(await commitBalancedMealToLog(balancer.result, mealType, dateKey))
     } catch (error) {
       announceSaveFailed(error)
+    } finally {
+      setSaving(false)
     }
   }
 
-  return <Card><CardHeader icon={<Calculator />} title="Meal balancer development panel" /><CardContent><MacroTargetControls targets={balancer.targets} onChange={balancer.setTargets} /><div className="mt-4 flex flex-wrap items-end gap-3 rounded-md border border-emerald-400/20 bg-emerald-400/5 p-3"><div className="min-w-56 flex-1"><div className="flex justify-between text-xs text-slate-400"><span>Auto-balance focus</span><span>{proteinFocus < 40 ? 'Protein accuracy' : proteinFocus > 60 ? 'Calorie accuracy' : 'Balanced'}</span></div><input type="range" min="0" max="100" value={proteinFocus} onChange={(event) => setProteinFocus(Number(event.target.value))} className="mt-2 w-full accent-emerald-400" /><div className="flex justify-between text-[11px] text-slate-500"><span>Protein</span><span>Calories</span></div></div><Button type="button" onClick={() => balancer.autoBalance(proteinFocus)} disabled={balancer.selectedFoods.length === 0}><WandSparkles className="mr-2 h-4 w-4" />Auto-balance</Button></div><div className="mt-5 space-y-2 border-t border-line pt-4"><h3 className="text-xs font-semibold uppercase tracking-wide text-ink-low">{t.balancer.foodPool} ({balancer.selectedFoods.length}/8)</h3>{isToday ? null : <p className="text-xs text-warning">{t.log.day}: {formatDay(dateKey, locale)}</p>}<FoodPicker filterMode="suggest" selectedIds={balancer.selectedFoods.map((food) => food.id)} full={balancer.selectedFoods.length >= 8} onSelect={toggleFood} /></div>{removedCount > 0 ? <Alert className="mt-3" variant="warning">{t.balancer.removedFoods.replace('{count}', String(removedCount))}</Alert> : null}<SelectedFoodList foods={balancer.selectedFoods} constraints={balancer.constraints} onUpdate={balancer.updateConstraint} onRemove={balancer.removeFood} />{balancer.isCalculating ? <p className="mt-4 text-xs text-slate-500">Calculating...</p> : null}{balancer.result ? <><OptimizationErrorAlert result={balancer.result} /><BalancerResultsCard result={balancer.result} names={names} foods={foodMap} targets={balancer.targets} onLog={(force) => void logMeal(force)} /></> : null}</CardContent></Card>
+  return (
+    <Card>
+      <CardHeader icon={<Calculator />} title={t.balancer.title} />
+      <CardContent>
+        <div className="mb-4 space-y-3">
+          {isToday ? null : <p className="text-xs text-warning">{t.log.day}: {formatDay(dateKey, locale)}</p>}
+          {ready ? <RemainingBasis summary={ready} /> : null}
+          {ready && ready.remaining.calories < MIN_PLANNABLE_KCAL ? <Alert variant="success">{t.planner.reached}</Alert> : null}
+          <div className="flex flex-wrap items-end gap-3">
+            <Field label={t.log.meal} className="min-w-40">
+              <SelectInput value={mealType} onChange={(event) => setMealType(event.target.value as MealType)}>
+                {MEAL_TYPES.map((type) => <option key={type} value={type}>{t.common.mealTypes[type]}</option>)}
+              </SelectInput>
+            </Field>
+            {suggested && balancer.hasTypedTargets ? (
+              <Button type="button" size="sm" variant="ghost" onClick={() => balancer.resetTargets(suggested)}>{t.balancer.useLeft}</Button>
+            ) : null}
+          </div>
+        </div>
+        <MacroTargetControls targets={balancer.targets} errors={balancer.check.targets} onChange={balancer.setTargets} />
+        <div className="mt-4 flex flex-wrap items-end gap-3 rounded-md border border-emerald-400/20 bg-emerald-400/5 p-3">
+          <div className="min-w-56 flex-1">
+            <div className="flex justify-between text-xs text-slate-400"><span>{t.balancer.autoBalanceFocus}</span><span>{proteinFocus < 40 ? t.balancer.proteinAccuracy : proteinFocus > 60 ? t.balancer.calorieAccuracy : t.balancer.balanced}</span></div>
+            <input type="range" min="0" max="100" value={proteinFocus} aria-label={t.balancer.autoBalanceFocus} onChange={(event) => setProteinFocus(Number(event.target.value))} className="mt-2 w-full accent-emerald-400" />
+            <div className="flex justify-between text-[11px] text-slate-500"><span>{t.balancer.proteinTag}</span><span>{t.balancer.caloriesTag}</span></div>
+          </div>
+          <Button type="button" onClick={() => balancer.autoBalance(proteinFocus)} disabled={!balancer.check.input}><WandSparkles className="mr-2 h-4 w-4" />{t.balancer.autoBalance}</Button>
+        </div>
+        <div className="mt-5 space-y-2 border-t border-line pt-4">
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-low">{t.balancer.foodPool} ({balancer.selectedFoods.length}/8)</h3>
+          <FoodPicker filterMode="suggest" selectedIds={balancer.selectedFoods.map((food) => food.id)} full={balancer.selectedFoods.length >= 8} onSelect={toggleFood} />
+        </div>
+        {removedCount > 0 ? <Alert className="mt-3" variant="warning">{t.balancer.removedFoods.replace('{count}', String(removedCount))}</Alert> : null}
+        {balancer.check.tooMany ? <Alert className="mt-3" variant="warning">{t.balancer.tooMany}</Alert> : null}
+        <SelectedFoodList foods={balancer.selectedFoods} constraints={balancer.constraints} grams={grams} errors={balancer.check.ingredients} onUpdate={balancer.updateConstraint} onRemove={balancer.removeFood} />
+        {balancer.result ? (
+          <>
+            <OptimizationErrorAlert result={balancer.result} />
+            <BalancerResultsCard result={balancer.result} names={names} foods={foodMap} targets={balancer.targets} onLog={(force) => void logMeal(force)} />
+          </>
+        ) : null}
+      </CardContent>
+    </Card>
+  )
 }

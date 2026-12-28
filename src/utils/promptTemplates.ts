@@ -10,19 +10,28 @@ export const AI_MEAL_RESPONSE_CONTRACT = {
   totalFat: 'number',
 }
 
+const macroLines = (macros: NonNullable<PromptContext['remainingMacros']>) => `- Calories: ${macros.calories}
+- Protein: ${macros.protein} g
+- Carbs: ${macros.carbs} g
+- Fat: ${macros.fat} g`
+
 export function buildMealPrompt(context: PromptContext): string {
-  const { remainingMacros } = context
+  const { remainingMacros, mealMacros } = context
   const pantry = context.pantryFoods.length > 0 ? context.pantryFoods.join(', ') : 'No pantry foods specified'
   const preferences = context.dietaryPreferences.length > 0 ? context.dietaryPreferences.join(', ') : 'No special preferences'
+  const allergies = context.allergies.length > 0
+    ? `${context.allergies.join(', ')}. Never use these or any food that contains them.`
+    : 'None'
+  const targets = [
+    remainingMacros ? `Left for today:\n${macroLines(remainingMacros)}` : 'No daily target is set.',
+    mealMacros ? `Target for this ${context.mealType}:\n${macroLines(mealMacros)}` : '',
+  ].filter(Boolean).join('\n\n')
 
   return `You are a nutrition planning assistant. Create one ${context.mealType} meal using at most ${context.maxIngredients} ingredients.
 
-Remaining macro targets:
-- Calories: ${remainingMacros.calories}
-- Protein: ${remainingMacros.protein} g
-- Carbs: ${remainingMacros.carbs} g
-- Fat: ${remainingMacros.fat} g
+${targets}
 
+Allergies: ${allergies}
 Available pantry foods: ${pantry}
 Dietary preferences: ${preferences}
 

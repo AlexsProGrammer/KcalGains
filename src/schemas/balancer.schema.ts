@@ -12,7 +12,8 @@ export const MacroTargetSchema = z.object({
 export const IngredientConstraintSchema = z.object({
   foodId: z.string().min(1),
   minGrams: z.number().nonnegative().default(0),
-  maxGrams: z.number().positive().default(1000),
+  /** 0 is a food that is locked out of this meal. */
+  maxGrams: z.number().nonnegative().default(1000),
   stepSize: z.number().positive().optional(),
 }).refine((constraint) => constraint.maxGrams >= constraint.minGrams, {
   message: 'maxGrams must be greater than or equal to minGrams',

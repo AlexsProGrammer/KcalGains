@@ -3,13 +3,14 @@ import { db } from '@/db'
 import { DailyLogSchema } from '@/schemas/dailyLog.schema'
 import { FoodSchema } from '@/schemas/food.schema'
 import { MealItemSchema, MealSchema } from '@/schemas/meal.schema'
+import { StoredPlannerPlanSchema } from '@/schemas/plannerPlan.schema'
 import { ProfileSchema } from '@/schemas/profile.schema'
 import { AppSettingsSchema } from '@/schemas/settings.schema'
 import { TrainingDayContextSchema } from '@/schemas/trainingContext.schema'
 import { TrainingPlanSchema } from '@/schemas/trainingPlan.schema'
 import { WeightEntrySchema } from '@/schemas/weightLog.schema'
 import { ExerciseDefinitionSchema, WorkoutLogSchema, WorkoutSchema } from '@/schemas/workout.schema'
-import { PLANNER_STORAGE_KEY } from '@/services/mealPlannerService'
+import { PLANNER_STORAGE_KEY } from '@/services/plannerStorage'
 
 /**
  * The only list of what a backup contains. Order, selection, summary and counts
@@ -48,8 +49,8 @@ export const LOCAL_BACKUP_ENTRIES = [
   },
   {
     key: LOCAL_BACKUP_KEYS.plannerPlan,
-    isList: true,
-    schema: z.object({ mealType: z.string() }).passthrough(),
+    isList: false,
+    schema: StoredPlannerPlanSchema,
   },
   { key: LOCAL_BACKUP_KEYS.activeWorkout, isList: false, schema: WorkoutLogSchema },
 ] as const

@@ -17,6 +17,18 @@ export async function logItems(date: string, mealType: MealType, items: MealItem
   })
 }
 
+/** Logs several meals at once, or none. A meal type that the day already has is left alone. */
+export async function logNewMeals(date: string, meals: Array<{ mealType: MealType; items: MealItem[] }>): Promise<Logged[]> {
+  return db.transaction('rw', db.meals, async () => {
+    const logged: Logged[] = []
+    for (const { mealType, items } of meals) {
+      if (await db.meals.where('[date+mealType]').equals([date, mealType]).count()) continue
+      logged.push(await logItems(date, mealType, items))
+    }
+    return logged
+  })
+}
+
 const sameItem = (left: MealItem, right: MealItem) =>
   left.foodId === right.foodId && left.amountInGrams === right.amountInGrams && left.calories === right.calories
 

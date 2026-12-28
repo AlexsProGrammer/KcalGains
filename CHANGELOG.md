@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.7.12 – 2026-12-28
+
+### Fixed
+- The meal planner plans only what is left today, for the meals that are not logged yet. Before, it planned the whole day again.
+- The planner and the meal balancer show "kcal left of …", the same value as Today. Below 150 kcal they say that you have reached your target.
+- The AI prompt contains your allergies, your diet and your own foods, asks for the chosen meal's share and follows changes while it is open.
+- "Log all" creates each meal once. A logged meal is marked "Logged" and can be logged again after it is deleted or undone.
+- A plan from another day is no longer shown as today's: you can use it or discard it.
+- The budget is per day. Each meal gets its share of what is left, and suggestions above it are dropped. If none fits, the cheapest one is shown with a note.
+- Foods without a price are named ("€0.60 + 2 foods without a price") instead of counting as free.
+- An empty or wrong amount in the balancer shows a message at the field instead of failing.
+- Locking a food keeps the calculated amount instead of 100 g.
+- The "Priority" setting now also works with Auto-balance.
+- A target you typed in the balancer is no longer overwritten.
+
+### Added
+- A meal choice in the balancer, and "Use what is left" to go back to the calculated targets.
+
+### Changed
+- "Meal balancer development panel" is now "Meal balancer". The second balancer in the developer section is gone.
+- The budget switch is a checkbox named "Use budget".
+- Planner plans are stored with their day. Plans from before are offered as "from an earlier day". Older app versions skip the new plan when they import a backup.
+
 ## 0.7.11 – 2026-12-28
 
 ### Please check after updating

@@ -4,6 +4,7 @@ import { useT } from '@/i18n'
 import { PromptCopyCard } from '@/components/ai-bridge/PromptCopyCard'
 import type { PromptMode } from '@/services/promptSynthesizerService'
 import { Dialog } from '@/components/ui/dialog'
+import { Alert } from '@/components/ui/alert'
 
 type Props = { open: boolean; onClose: () => void }
 
@@ -59,6 +60,8 @@ export function PromptGeneratorModal({ open, onClose }: Props) {
             </p>
           </div>
         )}
+
+        {generator.mode === 'meal' && generator.targetReached ? <Alert className="mt-3">{t.planner.reached}</Alert> : null}
 
         <div className="mt-4">
           <PromptCopyCard

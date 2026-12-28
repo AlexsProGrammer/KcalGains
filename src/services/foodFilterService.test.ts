@@ -37,7 +37,7 @@ describe('planned meals', () => {
       const used = new Set<string>()
 
       for (let day = 0; day < 200; day += 1) {
-        for (const meal of planDay(filtered, { calories: 2200, protein: 150, carbs: 250, fat: 70 }, undefined, random).meals) {
+        for (const meal of planDay(filtered, { calories: 2200, protein: 150, carbs: 250, fat: 70 }, undefined, { random }).meals) {
           for (const item of meal.result.solution) if (item.grams > 0) used.add(item.foodId)
         }
       }

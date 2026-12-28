@@ -173,11 +173,12 @@ function readLocal(key: string): unknown {
   }
 }
 
-/** An empty list, or a workout without exercises, is as good as nothing. */
+/** An empty list, a plan without meals or a workout without exercises is as good as nothing. */
 function isEmptyLocal(value: unknown): boolean {
   if (value === undefined || value === null) return true
   if (Array.isArray(value)) return value.length === 0
-  return isObject(value) && Array.isArray(value.exercises) && value.exercises.length === 0
+  if (!isObject(value)) return false
+  return [value.exercises, value.meals].some((list) => Array.isArray(list) && list.length === 0)
 }
 
 /** Splits localStorage data (from this device or a file) into usable and unusable parts. */

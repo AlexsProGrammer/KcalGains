@@ -112,6 +112,19 @@ describe('export', () => {
     expect(JSON.parse(localStorage.getItem(LOCAL_BACKUP_KEYS.activeWorkout)!).exercises).toHaveLength(1)
   })
 
+  it('restores a planner plan that belongs to a day, over an empty one', async () => {
+    const stored = { version: 2, date: '2026-12-01', meals: [{ mealType: 'lunch', loggedMealId: 'meal-1' }] }
+    localStorage.setItem(LOCAL_BACKUP_KEYS.plannerPlan, JSON.stringify(stored))
+    const { payload } = await exportDatabaseToJson()
+
+    await wipe()
+    // The planner writes a plan without meals as soon as its tab opens.
+    localStorage.setItem(LOCAL_BACKUP_KEYS.plannerPlan, JSON.stringify({ version: 2, date: null, meals: [] }))
+    await importJson(payload, 'merge')
+
+    expect(JSON.parse(localStorage.getItem(LOCAL_BACKUP_KEYS.plannerPlan)!)).toEqual(stored)
+  })
+
   it('sets an invalid record aside instead of failing', async () => {
     const broken = meal('broken', { items: [{ foodId: 'food-1', name: 'food-1', kind: 'food', amountInGrams: -1, calories: 0, protein: 0, carbs: 0, fat: 0 }] })
     await db.meals.bulkAdd([meal('good'), broken])
