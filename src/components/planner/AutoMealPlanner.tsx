@@ -9,17 +9,21 @@ import { useT } from '@/i18n'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Field, SelectInput } from '@/components/ui/field'
 import { db } from '@/db'
-import { commitBalancedMealToLog } from '@/hooks/useMealLogger'
+import { balancedItems, commitBalancedMealToLog } from '@/hooks/useMealLogger'
+import { useSelectedDay } from '@/components/app-shell/SelectedDay'
+import { announceLogged, formatDay } from '@/components/log/announceLogged'
+import { FoodPicker } from '@/components/log/FoodPicker'
+import { SaveFavoriteDialog } from '@/components/nutrition/SaveFavoriteDialog'
+import { Dialog } from '@/components/ui/dialog'
+import { buildMeal } from '@/services/mealService'
 import { CompleteProfileCard } from '@/components/targets/CompleteProfileCard'
 import { useDaySummary } from '@/hooks/useDaySummary'
 import { useProfile } from '@/hooks/useProfile'
-import { addFavoriteMeal } from '@/services/favoritesService'
 import { filterFoodsByProfile } from '@/services/foodFilterService'
 import { calculateMealMicrosFromItems, getMicronutrientProgress, MICRONUTRIENT_KEYS, resolveMicronutrientTargets } from '@/services/micronutrientTargetService'
-import { mergePlannedMeals, planDay, readPersistedPlannerPlan, suggestMeal, writePersistedPlannerPlan, type MealType, type PlannedMeal } from '@/services/mealPlannerService'
-import { toDateKey } from '@/utils/dates'
+import { mergePlannedMeals, planDay, readPersistedPlannerPlan, suggestMeal, replaceFood, writePersistedPlannerPlan, type MealType, type PlannedMeal } from '@/services/mealPlannerService'
 import { foodName } from '@/utils/foodName'
-import { showToast } from '@/components/ui/toastStore'
+import type { Food, Meal } from '@/types'
 
 const MEAL_TYPES: MealType[] = ['breakfast', 'lunch', 'dinner', 'snack']
 
@@ -34,7 +38,10 @@ export function AutoMealPlanner() {
   const navigate = useNavigate()
   const { profile } = useProfile()
   const allFoods = useLiveQuery(() => db.foods.toArray(), [], [])
-  const summary = useDaySummary()
+  const { dateKey, isToday } = useSelectedDay()
+  const summary = useDaySummary(dateKey)
+  const [favoriteSource, setFavoriteSource] = useState<Meal | null>(null)
+  const [swapping, setSwapping] = useState<{ mealType: MealType; foodId: string } | null>(null)
   const [pantryFilter, setPantryFilter] = useState<PantryFilter>('all')
   const [mealType, setMealType] = useState<MealType>('lunch')
   const [plan, setPlan] = useState<PlannedMeal[]>(() => readPersistedPlannerPlan())
@@ -96,33 +103,18 @@ export function AutoMealPlanner() {
     setPlan((current) => current.map((entry) => entry.mealType === mealTypeKey ? { ...entry, locked: !entry.locked } : entry))
   }
 
-  function favouriteMeal(planned: PlannedMeal) {
-    const payload = {
-      id: crypto.randomUUID(),
-      date: toDateKey(),
-      mealType: planned.mealType,
-      items: planned.result.solution.filter((item) => item.grams > 0).map((item) => ({
-        foodId: item.foodId,
-        amountInGrams: item.grams,
-        calories: item.computedCalories,
-        protein: item.computedProtein,
-        carbs: item.computedCarbs,
-        fat: item.computedFat,
-      })),
-      totalCalories: planned.result.totalMacros.calories,
-      totalProtein: planned.result.totalMacros.protein,
-      totalCarbs: planned.result.totalMacros.carbs,
-      totalFat: planned.result.totalMacros.fat,
-      totalMicros: calculateMealMicrosFromItems(
-        planned.result.solution.filter((item) => item.grams > 0).map((item) => ({
-          amountInGrams: item.grams,
-          food: allFoods.find((food) => food.id === item.foodId),
-        })),
-      ),
-    }
+  async function favouriteMeal(planned: PlannedMeal) {
+    setFavoriteSource(buildMeal({ date: dateKey, mealType: planned.mealType, items: await balancedItems(planned.result) }))
+  }
 
-    addFavoriteMeal(payload as never, `${planned.mealType} meal`)
-    showToast(t.planner.saveToFavorites.replace('{mealType}', planned.mealType))
+  function swapFood(food: Food) {
+    const planned = plan.find((entry) => entry.mealType === swapping?.mealType)
+    if (!planned || !swapping) return
+    const next = replaceFood(planned, swapping.foodId, food, effectiveBudget)
+    setSwapping(null)
+    if (!next) return setError(t.log.swapFailed)
+    setError(null)
+    setPlan((current) => current.map((entry) => (entry.mealType === next.mealType ? next : entry)))
   }
 
   function loadMealIntoBalancer(planned: PlannedMeal) {
@@ -144,18 +136,20 @@ export function AutoMealPlanner() {
 
   async function logPlannedMeal(planned: PlannedMeal) {
     try {
-      await commitBalancedMealToLog(planned.result, planned.mealType, toDateKey())
-      showToast(t.planner.loggedMeal.replace('{mealType}', planned.mealType))
+      announceLogged(await commitBalancedMealToLog(planned.result, planned.mealType, dateKey))
     } catch {
       setError(t.planner.couldNotLog)
     }
   }
 
   async function logAll() {
-    for (const planned of safePlan) {
-      await commitBalancedMealToLog(planned.result, planned.mealType, toDateKey())
+    const logged = []
+    try {
+      for (const planned of safePlan) logged.push(await commitBalancedMealToLog(planned.result, planned.mealType, dateKey))
+    } catch {
+      setError(t.planner.couldNotLog)
     }
-    showToast(`Logged ${safePlan.length} meal${safePlan.length === 1 ? '' : 's'}.`)
+    announceLogged(logged)
   }
 
   if (summary.status === 'loading') return null
@@ -165,6 +159,7 @@ export function AutoMealPlanner() {
     <Card>
       <CardHeader icon={<ChefHat />} title={t.planner.title} />
       <CardContent className="space-y-4">
+        {isToday ? null : <p className="text-xs text-warning">{t.log.day}: {formatDay(dateKey, locale)}</p>}
         <p className="text-sm text-slate-400">
           {t.planner.description
             .replace('{calories}', String(Math.round(dailyTargets.calories)))
@@ -269,7 +264,10 @@ export function AutoMealPlanner() {
                   .map((item) => (
                     <li key={item.foodId} className="flex justify-between gap-3">
                       <span>{foodNames.get(item.foodId) ?? item.foodId}</span>
-                      <span className="text-slate-500">{Math.round(item.grams)} g</span>
+                      <span className="flex items-center gap-2">
+                        <span className="text-slate-500">{Math.round(item.grams)} g</span>
+                        <button type="button" className="text-xs font-medium text-accent-text" aria-label={t.log.replaceFood.replace('{name}', foodNames.get(item.foodId) ?? item.foodId)} onClick={() => setSwapping({ mealType: planned.mealType, foodId: item.foodId })}>{t.log.swap}</button>
+                      </span>
                     </li>
                   ))}
               </ul>
@@ -312,7 +310,7 @@ export function AutoMealPlanner() {
                   <Plus className="mr-2 h-4 w-4" />
                   {t.common.logThisMeal}
                 </Button>
-                <Button type="button" size="sm" variant="secondary" onClick={() => favouriteMeal(planned)}>
+                <Button type="button" size="sm" variant="secondary" onClick={() => void favouriteMeal(planned)}>
                   <Star className="mr-2 h-4 w-4" />
                   {t.common.savedToFavorites}
                 </Button>
@@ -332,6 +330,12 @@ export function AutoMealPlanner() {
           </Button>
         ) : null}
       </CardContent>
+      {favoriteSource ? <SaveFavoriteDialog meal={favoriteSource} onClose={() => setFavoriteSource(null)} /> : null}
+      {swapping ? (
+        <Dialog open onClose={() => setSwapping(null)} title={t.log.replaceFood.replace('{name}', foodNames.get(swapping.foodId) ?? '')}>
+          <FoodPicker filterMode="suggest" onSelect={swapFood} />
+        </Dialog>
+      ) : null}
     </Card>
   )
 }

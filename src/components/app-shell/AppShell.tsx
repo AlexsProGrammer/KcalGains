@@ -8,6 +8,8 @@ import { OnboardingPage } from '@/components/onboarding/OnboardingPage'
 import { clsx } from 'clsx'
 import { FloatingContext } from '@/components/app-shell/FloatingArea'
 import { QuickActionSheet } from '@/components/app-shell/QuickActionSheet'
+import { SelectedDayProvider } from '@/components/app-shell/SelectedDay'
+import { LogActionsProvider } from '@/components/log/LogActions'
 import { useDialogOpen } from '@/components/ui/dialog'
 import { Toaster } from '@/components/ui/toast'
 import { useInputFocused } from '@/hooks/useInputFocused'
@@ -111,6 +113,8 @@ export function AppShell() {
 
   return (
     <FloatingContext.Provider value={floatingArea}>
+    <SelectedDayProvider>
+    <LogActionsProvider>
     <div className="min-h-screen bg-surface-0 text-ink-hi">
       <div>
         <div className="flex min-h-screen">
@@ -242,6 +246,8 @@ export function AppShell() {
       <InstallBanner />
       <OfflineIndicator />
     </div>
+    </LogActionsProvider>
+    </SelectedDayProvider>
     </FloatingContext.Provider>
   )
 }

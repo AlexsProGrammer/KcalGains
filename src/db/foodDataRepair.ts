@@ -152,12 +152,13 @@ export function mergeFoodNotice(current: FoodNotice | undefined, next: FoodNotic
   const merged = {
     addedAllergens: [...new Set([...(current?.addedAllergens ?? []), ...next.addedAllergens])],
     checkFoods: [...new Set([...(current?.checkFoods ?? []), ...next.checkFoods])],
+    checkAiFoods: [...new Set([...(current?.checkAiFoods ?? []), ...next.checkAiFoods])],
   }
-  return merged.addedAllergens.length + merged.checkFoods.length > 0 ? merged : undefined
+  return merged.addedAllergens.length + merged.checkFoods.length + merged.checkAiFoods.length > 0 ? merged : undefined
 }
 
 export async function upgradeFoodData(transaction: Transaction): Promise<void> {
-  const notice: FoodNotice = { addedAllergens: [], checkFoods: [] }
+  const notice: FoodNotice = { addedAllergens: [], checkFoods: [], checkAiFoods: [] }
 
   await transaction.table('foods').toCollection().modify((food: StoredFood, ref: { value: StoredFood }) => {
     const repaired = repairFood(food)

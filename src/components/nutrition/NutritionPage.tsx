@@ -17,17 +17,23 @@ import { MicronutrientRadar } from '@/components/nutrition/MicronutrientRadar'
 import { useDaySummary } from '@/hooks/useDaySummary'
 import { useProfile } from '@/hooks/useProfile'
 import { useT } from '@/i18n'
-import { addFavoriteMeal, readFavoriteMeals, removeFavoriteMeal, writeFavoriteMeals } from '@/services/favoritesService'
+import { readFavoriteMeals, removeFavoriteMeal, writeFavoriteMeals, type FavoriteMeal } from '@/services/favoritesService'
 import type { Meal } from '@/types'
-import { useToday } from '@/hooks/useToday'
-import { toDateKey } from '@/utils/dates'
-import { showToast } from '@/components/ui/toastStore'
+import { DaySwitcher } from '@/components/app-shell/DaySwitcher'
+import { useSelectedDay } from '@/components/app-shell/SelectedDay'
+import { useLogActions } from '@/components/log/LogActions'
+import { logWithToast } from '@/components/log/announceLogged'
+import { favoriteItems } from '@/components/log/LogFoodDialog'
+import { SaveFavoriteDialog } from '@/components/nutrition/SaveFavoriteDialog'
+import { sumMeals } from '@/services/daySummaryService'
 import { deleteWithUndo } from '@/services/deleteWithUndo'
 
 function FavoritesTab() {
-  const { t } = useT()
+  const { t, locale } = useT()
   const navigate = useNavigate()
+  const { dateKey } = useSelectedDay()
   const [favorites, setFavorites] = useState(() => readFavoriteMeals())
+  const [renaming, setRenaming] = useState<FavoriteMeal | null>(null)
 
   useEffect(() => {
     setFavorites(readFavoriteMeals())
@@ -49,21 +55,8 @@ function FavoritesTab() {
     }, favorite, favorite.label)
   }
 
-  function addToLog(favoriteMeal: (typeof favorites)[number]) {
-    const savedMeal: Meal = {
-      id: crypto.randomUUID(),
-      date: toDateKey(),
-      mealType: favoriteMeal.mealType,
-      items: favoriteMeal.items,
-      totalCalories: favoriteMeal.totalCalories,
-      totalProtein: favoriteMeal.totalProtein,
-      totalCarbs: favoriteMeal.totalCarbs,
-      totalFat: favoriteMeal.totalFat,
-      totalMicros: favoriteMeal.totalMicros,
-    }
-
-    void db.meals.add(savedMeal)
-    setFavorites(readFavoriteMeals())
+  async function addToLog(favorite: FavoriteMeal) {
+    await logWithToast(dateKey, favorite.mealType, await favoriteItems(favorite, locale))
   }
 
   function useInBalancer(favoriteMeal: (typeof favorites)[number]) {
@@ -88,18 +81,20 @@ function FavoritesTab() {
           <div key={favorite.id} className="rounded-xl border border-line bg-surface-0 p-4">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <div className="text-sm font-medium capitalize text-ink-hi">{favorite.label}</div>
-                <div className="mt-1 text-[11px] text-ink-mid">{favorite.mealType} • {favorite.totalCalories} kcal</div>
+                <div className="text-sm font-medium text-ink-hi">{favorite.label}</div>
+                <div className="mt-1 text-[11px] text-ink-mid">{t.common.mealTypes[favorite.mealType]} • {Math.round(favorite.totalCalories)} kcal</div>
               </div>
               <button type="button" className="text-xs text-ink-mid hover:text-danger" onClick={() => void remove(favorite)}>{t.nutrition.remove}</button>
             </div>
             <div className="mt-3 flex flex-wrap gap-2">
               <Button type="button" size="sm" onClick={() => useInBalancer(favorite)}>{t.nutrition.useInBalancer}</Button>
-              <Button type="button" size="sm" variant="secondary" onClick={() => addToLog(favorite)}>{t.nutrition.addToLog}</Button>
+              <Button type="button" size="sm" variant="secondary" onClick={() => void addToLog(favorite)}>{t.nutrition.addToLog}</Button>
+              <Button type="button" size="sm" variant="ghost" onClick={() => setRenaming(favorite)}>{t.log.rename}</Button>
             </div>
           </div>
         ))}
       </CardContent>
+      {renaming ? <SaveFavoriteDialog favorite={renaming} onClose={() => { setRenaming(null); setFavorites(readFavoriteMeals()) }} /> : null}
     </Card>
   )
 }
@@ -108,25 +103,19 @@ export function NutritionPage() {
   const { t } = useT()
   const [searchParams, setSearchParams] = useSearchParams()
   const tab = searchParams.get('tab') ?? 'log'
-  const today = useToday()
-  const summary = useDaySummary(today)
+  const { dateKey, isToday } = useSelectedDay()
+  const { addFood } = useLogActions()
+  const summary = useDaySummary(dateKey)
   const ready = summary.status === 'ready' ? summary : null
   const offsets = ready?.training ?? undefined
   const { profile } = useProfile()
   const [mealEditorOpen, setMealEditorOpen] = useState(false)
+  const [favoriteSource, setFavoriteSource] = useState<Meal | null>(null)
   const [selectedMeal, setSelectedMeal] = useState<Meal | null>(null)
 
-  const meals = useLiveQuery(() => db.meals.where('date').equals(today).toArray(), [today], []) as Meal[]
+  const meals = useLiveQuery(() => db.meals.where('date').equals(dateKey).toArray(), [dateKey], []) as Meal[]
 
-  const totals = useMemo(() => meals.reduce(
-    (acc, meal) => ({
-      calories: acc.calories + meal.totalCalories,
-      protein: acc.protein + meal.totalProtein,
-      carbs: acc.carbs + meal.totalCarbs,
-      fat: acc.fat + meal.totalFat,
-    }),
-    { calories: 0, protein: 0, carbs: 0, fat: 0 },
-  ), [meals])
+  const totals = useMemo(() => sumMeals(meals), [meals])
 
   const tabs = [
     { value: 'log', label: t.nutrition.log },
@@ -146,11 +135,6 @@ export function NutritionPage() {
     setSearchParams({ tab: nextValue }, { replace: true })
   }
 
-  async function updateMeal(meal: Meal, patch: Partial<Meal>) {
-    await db.meals.put({ ...meal, ...patch })
-    showToast(t.nutrition.mealUpdated)
-  }
-
   function openAddMeal() {
     setSelectedMeal(null)
     setMealEditorOpen(true)
@@ -164,11 +148,6 @@ export function NutritionPage() {
   async function handleDeleteMeal(mealId: string) {
     const meal = meals.find((entry) => entry.id === mealId)
     if (meal) await deleteWithUndo(db.meals, meal, t.common.mealTypes[meal.mealType])
-  }
-
-  function handleFavoriteMeal(meal: Meal) {
-    addFavoriteMeal(meal, `${meal.mealType} meal`)
-    showToast(t.nutrition.savedFavorite)
   }
 
   function handleUseInBalancer(meal: Meal) {
@@ -189,6 +168,8 @@ export function NutritionPage() {
         <SegmentedControl value={activeTab} onValueChange={handleTabChange} items={tabs} />
       </div>
 
+      <DaySwitcher />
+
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
         <StatCard icon={<UtensilsCrossed />} label={t.common.calories} value={<>{formatMacro(totals.calories)}<span className="ml-1 text-[11px] text-ink-mid">/ {ready?.target.calories ?? '–'}</span></>} />
         {([[t.common.protein, totals.protein, ChartColumn], [t.common.carbs, totals.carbs, CalendarRange], [t.common.fat, totals.fat, Dumbbell]] as const).map(([label, total, Icon]) => (
@@ -200,18 +181,23 @@ export function NutritionPage() {
         <Card>
           <CardHeader
             icon={<UtensilsCrossed />}
-            title={t.nutrition.todayLog}
+            title={isToday ? t.nutrition.todayLog : t.log.dayMeals}
             actions={
-              <Button type="button" size="sm" variant="secondary" onClick={openAddMeal}>
-                <Plus className="h-4 w-4" />
-                {t.nutrition.addMeal}
-              </Button>
+              <div className="flex gap-2">
+                <Button type="button" size="sm" onClick={() => addFood()}>
+                  <Plus className="h-4 w-4" />
+                  {t.log.addFood}
+                </Button>
+                <Button type="button" size="sm" variant="secondary" onClick={openAddMeal}>
+                  {t.nutrition.addMeal}
+                </Button>
+              </div>
             }
           />
           <CardContent className="space-y-3">
             {meals.length === 0 ? (
               <div className="rounded-xl border border-dashed border-line bg-surface-0 p-5 text-sm text-ink-mid">
-                {t.nutrition.noMeals}
+                {isToday ? t.nutrition.noMeals : t.log.noMealsDay}
               </div>
             ) : (
               meals.map((meal) => (
@@ -222,7 +208,7 @@ export function NutritionPage() {
                   offsets={offsets}
                   onEdit={openEditMeal}
                   onDelete={handleDeleteMeal}
-                  onFavorite={handleFavoriteMeal}
+                  onFavorite={setFavoriteSource}
                   onUseInBalancer={handleUseInBalancer}
                 />
               ))
@@ -241,17 +227,12 @@ export function NutritionPage() {
       <MealQuickEditorModal
         open={mealEditorOpen}
         meal={selectedMeal}
-        date={today}
         onClose={() => {
           setMealEditorOpen(false)
           setSelectedMeal(null)
         }}
-        onSaved={(message) => {
-          showToast(message)
-          setMealEditorOpen(false)
-          setSelectedMeal(null)
-        }}
       />
+      {favoriteSource ? <SaveFavoriteDialog meal={favoriteSource} onClose={() => setFavoriteSource(null)} /> : null}
     </div>
   )
 }

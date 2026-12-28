@@ -2,6 +2,7 @@ import type { Table } from 'dexie'
 import { z } from 'zod'
 import { db } from '@/db'
 import { addSplitAllergens, hasUnclearBasis, mergeFoodNotice, repairFood } from '@/db/foodDataRepair'
+import { repairAiFoods, repairMeal } from '@/db/mealMigrations'
 import { isCopiedPlanDay } from '@/db/migrations'
 import { dropDefaultMicronutrientTargets, keepTrainingInActivity, mergeWeightsPerDay, rekeyDailyLogs } from '@/db/targetMigrations'
 import { getSettings, updateSettings } from '@/db/settingsRepository'
@@ -12,15 +13,18 @@ import {
   LOCAL_BACKUP_KEYS,
   type BackupTableName,
 } from '@/services/backupTables'
+import type { Food } from '@/types'
 import { toDateKey } from '@/utils/dates'
 
-export const BACKUP_VERSION = 5
+export const BACKUP_VERSION = 6
 /** Older files hold food data that needs the same repair as the database upgrade. */
 const FIRST_VERSION_WITH_ALLERGEN_STATUS = 3
 /** Older files hold plan days copied into `trainingContext`, which would override the plan. */
 const FIRST_VERSION_WITH_CALCULATED_PLAN_DAYS = 4
 /** Older files can hold several weights per day and settings from before the training calories choice. */
 const FIRST_VERSION_WITH_ONE_WEIGHT_PER_DAY = 5
+/** Older files hold meal items without names, and AI foods with the values of the whole amount. */
+const FIRST_VERSION_WITH_NAMED_ITEMS = 6
 
 export type { BackupTableName }
 export type BackupSectionName = BackupTableName | 'local'
@@ -288,7 +292,16 @@ export async function previewImport(file: File): Promise<PreviewResult> {
   }
 
   const tables = {} as ImportPreview['tables']
-  const notice: FoodNotice = { addedAllergens: [], checkFoods: [] }
+  const notice: FoodNotice = { addedAllergens: [], checkFoods: [], checkAiFoods: [] }
+
+  const beforeMealData = source.version < FIRST_VERSION_WITH_NAMED_ITEMS
+  const aiRepair = beforeMealData && source.foods ? repairAiFoods(source.foods, source.meals ?? []) : null
+  if (aiRepair) notice.checkAiFoods.push(...aiRepair.check)
+  // A meal can use a food that is only on this device.
+  const knownFoods = new Map(
+    beforeMealData ? [...(await db.foods.toArray()), ...((aiRepair?.foods ?? []) as Food[])].filter(isObject).map((food) => [food.id as string, food as Food]) : [],
+  )
+  const locale = (await getSettings()).locale
 
   const beforeDayData = source.version < FIRST_VERSION_WITH_ONE_WEIGHT_PER_DAY
 
@@ -320,6 +333,8 @@ export async function previewImport(file: File): Promise<PreviewResult> {
 
   for (const { name, table, schema } of BACKUP_TABLES) {
     let incoming = source[name]
+    if (name === 'foods' && aiRepair) incoming = aiRepair.foods
+    if (name === 'meals' && beforeMealData) incoming = incoming?.map((meal) => repairMeal(meal, knownFoods, locale))
     if (name === 'trainingContext' && source.version < FIRST_VERSION_WITH_CALCULATED_PLAN_DAYS) {
       incoming = incoming?.filter((entry) => !(isObject(entry) && isCopiedPlanDay(entry)))
     }
@@ -469,6 +484,7 @@ export async function applyImport(
     // A merge can keep the profile on this device, and then nothing was added to it.
     addedAllergens: summary.profile && summary.profile.added + summary.profile.updated > 0 ? preview.notice.addedAllergens : [],
     checkFoods: affected.includes('foods') ? preview.notice.checkFoods : [],
+    checkAiFoods: affected.includes('foods') ? preview.notice.checkAiFoods : [],
   }
   if (mergeFoodNotice(undefined, relevant)) {
     const { foodNotice } = await getSettings()

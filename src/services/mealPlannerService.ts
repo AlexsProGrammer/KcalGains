@@ -197,3 +197,12 @@ export function planDay(
 
   return { meals, totals, unplanned }
 }
+
+/** Swaps one food of a planned meal and balances it again; `null` when that does not work out. */
+export function replaceFood(planned: PlannedMeal, foodId: string, food: Food, maxBudget?: number): PlannedMeal | null {
+  if (planned.foods.some((entry) => entry.id === food.id)) return null
+  const foods = planned.foods.map((entry) => (entry.id === foodId ? food : entry))
+  const result = balanceCandidate(foods, planned.targets, maxBudget)
+  if (!result || result.status === 'infeasible') return null
+  return { ...planned, foods, result, score: macroDeviationMagnitude(result) }
+}

@@ -14,7 +14,7 @@ export function FoodDataNotice() {
   if (!notice) return null
 
   function keep(next: FoodNotice) {
-    const hasContent = next.addedAllergens.length + next.checkFoods.length > 0
+    const hasContent = next.addedAllergens.length + next.checkFoods.length + next.checkAiFoods.length > 0
     return updateSettings({ foodNotice: hasContent ? next : undefined })
   }
 
@@ -42,6 +42,15 @@ export function FoodDataNotice() {
             {notice.checkFoods.map((name) => <li key={name}>{name}</li>)}
           </ul>
           <Button type="button" size="sm" className="mt-2" onClick={() => void keep({ ...notice, checkFoods: [] })}>{t.food.noticeDone}</Button>
+        </div>
+      ) : null}
+      {notice.checkAiFoods.length > 0 ? (
+        <div>
+          <p>{t.food.noticeCheckAiFoods}</p>
+          <ul className="mt-1 max-h-32 list-disc overflow-y-auto pl-5">
+            {notice.checkAiFoods.map((name, index) => <li key={`${name}-${index}`}>{name}</li>)}
+          </ul>
+          <Button type="button" size="sm" className="mt-2" onClick={() => void keep({ ...notice, checkAiFoods: [] })}>{t.food.noticeDone}</Button>
         </div>
       ) : null}
     </div>

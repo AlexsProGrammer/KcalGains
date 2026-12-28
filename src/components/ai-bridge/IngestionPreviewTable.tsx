@@ -1,9 +1,41 @@
-import { Database, Plus, Save } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import type { AiMealResponse } from '@/types'
+import { Database, Plus } from 'lucide-react'
+import { TextInput } from '@/components/ui/field'
+import { useT } from '@/i18n'
 import type { LinkedAiFood } from '@/services/aiResponseParserService'
+import type { AiMealItem } from '@/types'
 
-type Props = { meal: AiMealResponse; links: LinkedAiFood[]; isProcessing: boolean; onChangeGrams: (index: number, grams: number) => void; onCommit: () => void }
-export function IngestionPreviewTable({ meal, links, isProcessing, onChangeGrams, onCommit }: Props) {
-  return <div><div className="overflow-hidden rounded-md border border-slate-800"><div className="grid grid-cols-[1fr_5rem_5rem] gap-2 border-b border-slate-800 px-3 py-2 text-xs uppercase tracking-wide text-slate-500"><span>Food</span><span>Grams</span><span>Origin</span></div>{meal.items.map((item, index) => <div key={`${item.name}-${index}`} className="grid grid-cols-[1fr_5rem_5rem] items-center gap-2 border-b border-slate-800 px-3 py-3 text-sm last:border-0"><span className="min-w-0 truncate text-slate-200">{item.name}<span className="ml-2 text-xs text-slate-500">{item.calories.toFixed(0)} kcal · P {item.protein.toFixed(1)}g</span></span><input type="number" min="0" step="1" value={item.grams} onChange={(event) => onChangeGrams(index, Number(event.target.value))} aria-label={`${item.name} grams`} className="min-h-8 rounded border border-slate-700 bg-slate-950 px-2 text-xs text-slate-100" /><span className="text-xs text-slate-500">{links[index]?.newFood ? <><Plus className="mr-1 inline h-3.5 w-3.5" />New</> : <><Database className="mr-1 inline h-3.5 w-3.5" />Linked</>}</span></div>)}</div><p className="mt-3 text-xs text-slate-500">Totals: {meal.totalCalories.toFixed(0)} kcal · P {meal.totalProtein.toFixed(1)}g · C {meal.totalCarbs.toFixed(1)}g · F {meal.totalFat.toFixed(1)}g</p><div className="sticky -bottom-4 -mx-4 -mb-4 mt-4 border-t border-line bg-surface-1 px-4 py-3 sm:-mx-5 sm:px-5"><Button type="button" disabled={isProcessing} onClick={onCommit}><Save className="mr-2 h-4 w-4" />{isProcessing ? 'Saving...' : 'Log Meal & Save Foods'}</Button></div></div>
+type Props = {
+  items: AiMealItem[]
+  links: LinkedAiFood[]
+  amounts: string[]
+  onChangeAmount: (index: number, amount: string) => void
+}
+
+export function IngestionPreviewTable({ items, links, amounts, onChangeAmount }: Props) {
+  const { t } = useT()
+  const total = items.reduce((sum, item) => ({ calories: sum.calories + item.calories, protein: sum.protein + item.protein, carbs: sum.carbs + item.carbs, fat: sum.fat + item.fat }), { calories: 0, protein: 0, carbs: 0, fat: 0 })
+
+  return (
+    <div>
+      <ul className="divide-y divide-line rounded-md border border-line">
+        {items.map((item, index) => (
+          <li key={`${item.name}-${index}`} className="flex items-center gap-2 px-3 py-2">
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-ink-hi">{item.name}</span>
+              <span className="num block text-xs text-ink-low">
+                {item.calories.toFixed(0)} {t.common.kcal} · {t.common.protein} {item.protein.toFixed(1)} g
+              </span>
+              <span className="flex items-center gap-1 text-xs text-ink-low">
+                {links[index]?.foodId ? <><Database className="h-3 w-3" aria-hidden="true" />{t.log.aiLinked}</> : <><Plus className="h-3 w-3" aria-hidden="true" />{t.log.aiNew}</>}
+              </span>
+            </span>
+            <TextInput type="number" inputMode="decimal" min={0} step="any" className="w-24 shrink-0" value={amounts[index] ?? ''} aria-label={t.log.amountFor.replace('{name}', item.name)} aria-invalid={!(item.grams > 0)} onChange={(event) => onChangeAmount(index, event.target.value)} />
+          </li>
+        ))}
+      </ul>
+      <p className="num mt-3 text-xs text-ink-mid">
+        {t.log.total}: {total.calories.toFixed(0)} {t.common.kcal} · {t.common.protein} {total.protein.toFixed(1)} g · {t.common.carbs} {total.carbs.toFixed(1)} g · {t.common.fat} {total.fat.toFixed(1)} g
+      </p>
+    </div>
+  )
 }

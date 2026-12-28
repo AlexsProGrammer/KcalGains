@@ -1,6 +1,7 @@
 import { BarChart3, Camera, Dumbbell, UtensilsCrossed, Weight, Sparkles } from 'lucide-react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
+import { useLogActions } from '@/components/log/LogActions'
 import { Dialog } from '@/components/ui/dialog'
 import { useT } from '@/i18n'
 
@@ -12,7 +13,7 @@ type QuickActionSheetProps = {
 export function QuickActionSheet({ open, onClose }: QuickActionSheetProps) {
   const { t } = useT()
   const navigate = useNavigate()
-  const location = useLocation()
+  const { addFood, scan, logWeight } = useLogActions()
 
   const actions = [
     { label: t.quickActions.logMeal, icon: UtensilsCrossed, tone: 'primary', action: 'meal' },
@@ -27,27 +28,19 @@ export function QuickActionSheet({ open, onClose }: QuickActionSheetProps) {
 
     switch (action) {
       case 'meal':
-        navigate('/nutrition?tab=log', { replace: false })
+        addFood()
         break
       case 'weight':
-        if (location.pathname === '/today') {
-          const nextUrl = '/today?weight=quick-add'
-          window.history.pushState({}, '', nextUrl)
-          window.dispatchEvent(new PopStateEvent('popstate'))
-        } else {
-          navigate('/today?weight=quick-add', { replace: false })
-        }
+        logWeight()
         break
       case 'workout':
-        navigate('/train', { replace: false })
+        navigate('/train', { state: { startToday: true } })
         break
       case 'barcode':
-        navigate('/nutrition?tab=barcode', { replace: false })
+        scan()
         break
       case 'ai':
-        navigate('/more/ai', { replace: false })
-        break
-      default:
+        navigate('/more/ai')
         break
     }
   }

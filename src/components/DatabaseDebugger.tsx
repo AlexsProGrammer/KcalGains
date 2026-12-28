@@ -77,6 +77,8 @@ export function DatabaseDebugger() {
       mealType: 'lunch',
       items: [{
         foodId: food.id,
+        name: food.name,
+        kind: 'food' as const,
         amountInGrams: 100,
         calories: food.calories,
         protein: food.protein,

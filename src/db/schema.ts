@@ -1,5 +1,6 @@
 import Dexie, { type Table } from 'dexie'
 import { upgradeFoodData } from '@/db/foodDataRepair'
+import { unifyMealData } from '@/db/mealMigrations'
 import { followOnePlan, repairShiftedPlanDates } from '@/db/migrations'
 import { unifyTargetData } from '@/db/targetMigrations'
 import { trackUpdatedAt } from '@/db/timestamps'
@@ -279,6 +280,9 @@ export class FitnessTrackerDB extends Dexie {
 
     // No index changes; one weight per day, and the data behind the shared day summary.
     this.version(17).stores({}).upgrade(unifyTargetData)
+
+    // No index changes; meal items keep their name, and totals follow the items.
+    this.version(18).stores({}).upgrade(unifyMealData)
 
     for (const table of [this.foods, this.meals, this.workouts, this.profile, this.weightLogs, this.trainingPlans]) {
       trackUpdatedAt(table as Table<object, string>)

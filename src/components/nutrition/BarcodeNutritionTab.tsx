@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Camera, PencilLine, PlusCircle, ScanLine, Sparkles, X } from 'lucide-react'
 import { BarcodeScannerModal } from '@/components/food/BarcodeScannerModal'
 import { CustomFoodForm } from '@/components/food/CustomFoodForm'
+import { useLogActions } from '@/components/log/LogActions'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
@@ -15,6 +16,7 @@ import { showToast } from '@/components/ui/toastStore'
 
 export function BarcodeNutritionTab() {
   const { t } = useT()
+  const { logFood } = useLogActions()
   const [barcodeInput, setBarcodeInput] = useState('')
   const [resolvedFood, setResolvedFood] = useState<Food | null>(null)
   const [scannerOpen, setScannerOpen] = useState(false)
@@ -132,10 +134,14 @@ export function BarcodeNutritionTab() {
               </div>
             </div>
 
-            <div className="flex justify-end">
-              <Button type="button" onClick={() => void handleAddToLibrary()}>
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button type="button" variant="secondary" onClick={() => void handleAddToLibrary()}>
                 <PlusCircle className="mr-2 h-4 w-4" />
                 {t.barcode.addToLibrary}
+              </Button>
+              <Button type="button" onClick={() => logFood(resolvedFood)}>
+                <PlusCircle className="mr-2 h-4 w-4" />
+                {t.log.logFood}
               </Button>
             </div>
           </div>

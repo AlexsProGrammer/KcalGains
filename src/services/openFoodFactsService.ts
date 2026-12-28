@@ -182,3 +182,14 @@ export async function cacheFoodFromOpenFoodFacts(food: Food): Promise<Food> {
   await db.foods.put({ ...food, isCustom: false })
   return food
 }
+
+/** A looked-up product may not be in the library yet; logging or selecting it saves it. */
+export async function ensureStoredFood(food: Food): Promise<Food> {
+  const existing = (await db.foods.get(food.id)) ?? (food.barcode ? await db.foods.where('barcode').equals(food.barcode).first() : undefined)
+  if (existing) return existing
+
+  if (food.id.startsWith('off-')) return cacheFoodFromOpenFoodFacts(food)
+  await initializeSearchIndex()
+  await db.foods.add(food)
+  return food
+}

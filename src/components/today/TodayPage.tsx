@@ -1,7 +1,6 @@
-import { useEffect, useMemo, useState } from 'react'
-import { Activity, ArrowLeft, ArrowRight, Dumbbell, Flame, Plus, Target, Trash2, TrendingUp, Trophy } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { Dumbbell, Flame, Plus, Target, TrendingUp, Trophy } from 'lucide-react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useSearchParams } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { ProgressBar, ProgressRing } from '@/components/ui/progress'
@@ -15,31 +14,23 @@ import { useProfile } from '@/hooks/useProfile'
 import { useSettings } from '@/hooks/useSettings'
 import { useT } from '@/i18n'
 import { MealLogCard } from '@/components/nutrition/MealLogCard'
-import { WeightQuickAddModal } from '@/components/analytics/WeightQuickAddModal'
+import { DaySwitcher } from '@/components/app-shell/DaySwitcher'
+import { useSelectedDay } from '@/components/app-shell/SelectedDay'
+import { useLogActions } from '@/components/log/LogActions'
+import { MealQuickEditorModal } from '@/components/nutrition/MealQuickEditorModal'
 import type { Meal } from '@/types'
-import { useToday } from '@/hooks/useToday'
-import { addDays, parseDateKey } from '@/utils/dates'
-import { showToast } from '@/components/ui/toastStore'
+import { sumMeals } from '@/services/daySummaryService'
+import { round } from '@/services/mealService'
+import { parseDateKey } from '@/utils/dates'
 import { deleteWithUndo } from '@/services/deleteWithUndo'
 
 const mealOrder = ['breakfast', 'lunch', 'dinner', 'snack'] as const
 
-function buildDateLabel(date: Date) {
-  return new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', weekday: 'short' }).format(date)
-}
-
 export function TodayPage() {
   const { t } = useT()
-  const [searchParams, setSearchParams] = useSearchParams()
-  const todayKey = useToday()
-  // null follows today, also across midnight.
-  const [pickedDate, setPickedDate] = useState<string | null>(null)
-  const selectedDate = pickedDate ?? todayKey
-  const [quickAddOpen, setQuickAddOpen] = useState(searchParams.get('weight') === 'quick-add')
-
-  useEffect(() => {
-    setQuickAddOpen(searchParams.get('weight') === 'quick-add')
-  }, [searchParams])
+  const { dateKey: selectedDate, today: todayKey } = useSelectedDay()
+  const { addFood } = useLogActions()
+  const [editing, setEditing] = useState<Meal | null>(null)
   const { settings } = useSettings()
   const { profile } = useProfile()
   const summary = useDaySummary(selectedDate)
@@ -48,22 +39,13 @@ export function TodayPage() {
   const weightKg = useCurrentWeight()
   const { trend } = useNutritionTrend(7)
 
-  const selected = useMemo(() => parseDateKey(selectedDate), [selectedDate])
-
   const meals = useLiveQuery(() => db.meals.where('date').equals(selectedDate).toArray(), [selectedDate], []) as Meal[]
   const workoutCount = useLiveQuery(() => db.workouts.where('date').equals(selectedDate).count(), [selectedDate], 0)
   const dayLog = useLiveQuery(() => db.dailyLogs.get(selectedDate), [selectedDate])
 
   const totals = useMemo(() => {
-    return meals.reduce(
-      (acc, meal) => ({
-        calories: acc.calories + meal.totalCalories,
-        protein: acc.protein + meal.totalProtein,
-        carbs: acc.carbs + meal.totalCarbs,
-        fat: acc.fat + meal.totalFat,
-      }),
-      { calories: 0, protein: 0, carbs: 0, fat: 0 },
-    )
+    const sum = sumMeals(meals)
+    return { calories: round(sum.calories, 1), protein: round(sum.protein, 1), carbs: round(sum.carbs, 1), fat: round(sum.fat, 1) }
   }, [meals])
 
   const caloriesRemaining = Math.round(ready?.remaining.calories ?? 0)
@@ -71,44 +53,13 @@ export function TodayPage() {
   const onTarget = (day: (typeof trend)[number]) => day.targetCalories !== undefined && day.caloriesConsumed >= day.targetCalories * 0.8
   const streakValue = trend.filter(onTarget).length
 
-  const groupedMeals = useMemo(() => {
-    const byType = new Map<string, Meal[]>()
-    for (const meal of meals) {
-      const bucket = byType.get(meal.mealType) ?? []
-      bucket.push(meal)
-      byType.set(meal.mealType, bucket)
-    }
-
-    return [...mealOrder]
-      .map((mealType) => ({ mealType, meals: byType.get(mealType) ?? [] }))
-      .filter((entry) => entry.meals.length > 0)
-  }, [meals])
+  const groupedMeals = mealOrder.map((mealType) => ({ mealType, meals: meals.filter((meal) => meal.mealType === mealType) }))
 
   const bmi = useMemo(() => {
     if (!weightKg || !profile.heightCm) return null
     const heightMeters = profile.heightCm / 100
     return weightKg / (heightMeters * heightMeters)
   }, [profile.heightCm, weightKg])
-
-  const goToDay = (offset: number) => {
-    const nextKey = addDays(selectedDate, offset)
-
-    if (nextKey > todayKey) return
-
-    setPickedDate(nextKey === todayKey ? null : nextKey)
-  }
-
-  const closeQuickAdd = () => {
-    setQuickAddOpen(false)
-    const next = new URLSearchParams(searchParams)
-    next.delete('weight')
-    setSearchParams(next, { replace: true })
-  }
-
-  async function updateMeal(meal: Meal, patch: Partial<Meal>) {
-    await db.meals.put({ ...meal, ...patch })
-    showToast(t.today.mealUpdated)
-  }
 
   async function handleDeleteMeal(mealId: string) {
     const meal = meals.find((entry) => entry.id === mealId)
@@ -258,58 +209,48 @@ export function TodayPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <Button variant="ghost" size="icon" onClick={() => goToDay(-1)} aria-label={t.common.previousDay}>
-            <ArrowLeft className="h-4 w-4" />
-          </Button>
-          <Button variant="ghost" size="icon" onClick={() => setPickedDate(null)} aria-label={t.common.today}>
-            <Activity className="h-4 w-4" />
-          </Button>
-          <Button variant="ghost" size="icon" onClick={() => goToDay(1)} aria-label={t.common.nextDay} disabled={selectedDate >= todayKey}>
-            <ArrowRight className="h-4 w-4" />
-          </Button>
-        </div>
-        <div className="rounded-full border border-line bg-surface-1 px-3 py-1.5 text-sm font-medium text-ink-hi">
-          {buildDateLabel(selected)}
-        </div>
-      </div>
+      <DaySwitcher />
 
       <TrainingCaloriesNotice />
 
       {renderHero()}
 
-      <WeightQuickAddModal open={quickAddOpen} onClose={closeQuickAdd} defaultDate={selectedDate} />
-
       <div className="grid gap-4 lg:grid-cols-[1.3fr_0.7fr]">
         <Card>
-          <CardHeader icon={<Flame />} title={t.today.todayMeals} />
+          <CardHeader icon={<Flame />} title={selectedDate === todayKey ? t.today.todayMeals : t.log.dayMeals} />
           <CardContent className="space-y-4">
-            {groupedMeals.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-line bg-surface-0 p-5 text-sm text-ink-mid">
-                {t.today.noMeals}
+            {meals.length === 0 ? (
+              <div className="space-y-3 rounded-xl border border-dashed border-line bg-surface-0 p-5 text-sm text-ink-mid">
+                <p>{t.log.noMealsDay}</p>
+                <Button type="button" onClick={() => addFood()}>
+                  <Plus className="h-4 w-4" aria-hidden="true" />
+                  {t.log.addFood}
+                </Button>
               </div>
             ) : (
               groupedMeals.map(({ mealType, meals: mealEntries }) => (
-                <div key={mealType} className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-medium capitalize text-ink-hi">{mealType}</span>
-                    <span className="text-xs uppercase tracking-[0.1em] text-ink-low">
-                      {mealEntries.reduce((sum, meal) => sum + meal.totalCalories, 0)} kcal
-                    </span>
+                <section key={mealType} className="space-y-2">
+                  <div className="flex items-center justify-between gap-3">
+                    <h3 className="text-sm font-medium text-ink-hi">{t.common.mealTypes[mealType]}</h3>
+                    <div className="flex items-center gap-2">
+                      <span className="num text-xs text-ink-low">{Math.round(sumMeals(mealEntries).calories)} kcal</span>
+                      <Button type="button" size="sm" variant="ghost" aria-label={t.log.addToMeal.replace('{meal}', t.common.mealTypes[mealType])} onClick={() => addFood(mealType)}>
+                        <Plus className="h-4 w-4" aria-hidden="true" />
+                        {t.log.addFood}
+                      </Button>
+                    </div>
                   </div>
-                  <div className="space-y-2">
-                    {mealEntries.map((entry) => (
-                      <MealLogCard
-                        key={entry.id}
-                        meal={entry}
-                        profile={profile}
-                        offsets={ready?.training ?? undefined}
-                        onDelete={handleDeleteMeal}
-                      />
-                    ))}
-                  </div>
-                </div>
+                  {mealEntries.map((entry) => (
+                    <MealLogCard
+                      key={entry.id}
+                      meal={entry}
+                      profile={profile}
+                      offsets={ready?.training ?? undefined}
+                      onEdit={setEditing}
+                      onDelete={handleDeleteMeal}
+                    />
+                  ))}
+                </section>
               ))
             )}
           </CardContent>
@@ -355,6 +296,8 @@ export function TodayPage() {
           ) : null}
         </div>
       </div>
+
+      <MealQuickEditorModal open={editing !== null} meal={editing} onClose={() => setEditing(null)} />
 
       <div className="grid gap-4 md:grid-cols-3">
         <Card>

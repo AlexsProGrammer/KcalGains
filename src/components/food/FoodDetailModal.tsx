@@ -15,9 +15,10 @@ type FoodDetailModalProps = {
   onClose: () => void
   onSaved: (food: Food) => void
   onDelete?: (food: Food) => void
+  onLog?: (food: Food) => void
 }
 
-export function FoodDetailModal({ food: selected, onClose, onSaved, onDelete }: FoodDetailModalProps) {
+export function FoodDetailModal({ food: selected, onClose, onSaved, onDelete, onLog }: FoodDetailModalProps) {
   const { t, locale } = useT()
   const [grams, setGrams] = useState(100)
   const [isEditing, setIsEditing] = useState(false)
@@ -53,7 +54,8 @@ export function FoodDetailModal({ food: selected, onClose, onSaved, onDelete }: 
             </button>
           ) : null}
           <DialogClose asChild><Button type="button" variant="ghost">{t.common.close}</Button></DialogClose>
-          <Button type="button" onClick={() => setIsEditing(true)}>{t.common.edit}</Button>
+          <Button type="button" variant={onLog ? 'secondary' : 'primary'} onClick={() => setIsEditing(true)}>{t.common.edit}</Button>
+          {onLog ? <Button type="button" onClick={() => onLog(food)}>{t.log.logFood}</Button> : null}
         </>
       )}
     >

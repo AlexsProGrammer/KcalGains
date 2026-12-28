@@ -9,9 +9,10 @@ type FoodItemCardProps = {
   onSelect: (food: Food) => void
   onCache?: (food: Food) => void
   onDelete?: (food: Food) => void
+  onLog?: (food: Food) => void
 }
 
-export function FoodItemCard({ food, onSelect, onCache, onDelete }: FoodItemCardProps) {
+export function FoodItemCard({ food, onSelect, onCache, onDelete, onLog }: FoodItemCardProps) {
   const { t, locale } = useT()
   const currency = food.currency ?? 'EUR'
   const allergenSummary = food.allergenTags.map((tag) => t.allergen[tag]).join(', ')
@@ -45,6 +46,7 @@ export function FoodItemCard({ food, onSelect, onCache, onDelete }: FoodItemCard
         <span>P {food.protein}g</span>
         <span>C {food.carbs}g</span>
         <span>F {food.fat}g</span>
+        {onLog ? <Button type="button" size="sm" onClick={() => onLog(food)}>{t.log.log}</Button> : null}
         {onCache ? <Button type="button" size="sm" variant="secondary" onClick={() => onCache(food)}>Save locally</Button> : null}
         {onDelete && food.isCustom ? <Button type="button" size="sm" variant="danger" onClick={() => onDelete(food)}>Delete</Button> : null}
       </div>

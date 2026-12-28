@@ -84,7 +84,7 @@ export function keepTrainingInActivity(settings: Loose): void {
   settings.trainingCaloriesNotice = true
 }
 
-async function rewrite(transaction: Transaction, name: string, change: (records: unknown[]) => unknown[]): Promise<void> {
+export async function rewrite(transaction: Transaction, name: string, change: (records: unknown[]) => unknown[]): Promise<void> {
   const table = transaction.table(name)
   const records = await table.toArray()
   const next = change(records)

@@ -29,12 +29,21 @@ export function MealLogCard({ meal, profile, offsets, onEdit, onDelete, onFavori
 
   const foodMap = useMemo(() => new Map((foods ?? []).map((food) => [food.id, food])), [foods])
 
+  const count = meal.items.length === 1 ? t.log.oneItem : t.log.manyItems.replace('{count}', String(meal.items.length))
+  const heading = (
+    <>
+      <span className="block text-sm font-medium text-ink-hi">{t.common.mealTypes[meal.mealType]}</span>
+      <span className="mt-1 block text-[11px] text-ink-mid">{count}</span>
+    </>
+  )
+
   return (
     <div className="rounded-xl border border-line bg-surface-0 p-4">
       <div className="flex items-center justify-between gap-3">
         <div>
-          <p className="text-sm font-medium capitalize text-ink-hi">{meal.mealType}</p>
-          <p className="mt-1 text-[11px] text-ink-mid">{meal.items.length} {meal.items.length === 1 ? t.common.meal : t.common.items.toLowerCase()}</p>
+          {onEdit ? (
+            <button type="button" className="text-left" onClick={() => onEdit(meal)}>{heading}</button>
+          ) : heading}
         </div>
         <div className="flex items-center gap-2">
           <span className="num text-xs text-ink-mid">{Number(meal.totalCalories).toFixed(2)} kcal</span>
@@ -98,8 +107,8 @@ export function MealLogCard({ meal, profile, offsets, onEdit, onDelete, onFavori
               return (
                 <div key={`${item.foodId}-${index}`} className="rounded-md border border-line bg-surface-0 p-2">
                   <div className="flex items-center justify-between gap-3">
-                    <span className="text-sm font-medium text-ink-hi">{food ? foodName(food, locale) : item.foodId}</span>
-                    <span className="num text-[11px] text-ink-mid">{Number(item.amountInGrams).toFixed(2)}g</span>
+                    <span className="text-sm font-medium text-ink-hi">{food ? foodName(food, locale) : item.name || t.log.deletedFood}</span>
+                    {item.kind === 'quick' ? null : <span className="num text-[11px] text-ink-mid">{Number(item.amountInGrams).toFixed(2)}g</span>}
                   </div>
                   <div className="mt-2 grid gap-1 text-[11px] text-ink-mid sm:grid-cols-4">
                     <span>kcal {Number(item.calories).toFixed(2)}</span>

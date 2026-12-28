@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { db } from '@/db'
 import { useProfile } from '@/hooks/useProfile'
 import { useT } from '@/i18n'
-import { filterFoodsByProfile } from '@/services/foodFilterService'
+import { filterFoodsByProfile, type FilterMode } from '@/services/foodFilterService'
 import { cacheFoodFromOpenFoodFacts, fetchFromOpenFoodFacts, fetchProductByBarcode, type LookupStatus } from '@/services/openFoodFactsService'
 import { initializeSearchIndex, searchFoods, type FoodSearchResult } from '@/services/searchIndexService'
 import type { Food, Locale } from '@/types'
@@ -11,18 +11,25 @@ import { foodName } from '@/utils/foodName'
 
 const RECENT_LIMIT = 8
 
-/** What an empty search field shows: the recently logged foods, then all others A–Z. */
-export async function listFoodsForBrowsing(locale: Locale): Promise<Food[]> {
-  const [foods, meals] = await Promise.all([db.foods.toArray(), db.meals.orderBy('date').reverse().limit(30).toArray()])
-  const byId = new Map(foods.map((food) => [food.id, food]))
-  const recent = new Set<Food>()
+/** The foods logged last, newest first. */
+export async function recentFoodIds(): Promise<string[]> {
+  const meals = await db.meals.orderBy('date').reverse().limit(30).toArray()
+  const ids = new Set<string>()
 
   for (const meal of meals) {
     for (const item of meal.items) {
-      const food = byId.get(item.foodId)
-      if (food && recent.size < RECENT_LIMIT) recent.add(food)
+      if (item.kind !== 'quick' && ids.size < RECENT_LIMIT) ids.add(item.foodId)
     }
   }
+
+  return [...ids]
+}
+
+/** What an empty search field shows: the recently logged foods, then all others A–Z. */
+export async function listFoodsForBrowsing(locale: Locale): Promise<Food[]> {
+  const [foods, ids] = await Promise.all([db.foods.toArray(), recentFoodIds()])
+  const byId = new Map(foods.map((food) => [food.id, food]))
+  const recent = new Set(ids.flatMap((id) => byId.get(id) ?? []))
 
   const rest = foods.filter((food) => !recent.has(food))
   rest.sort((left, right) => foodName(left, locale).localeCompare(foodName(right, locale), locale))
@@ -34,7 +41,7 @@ export async function getFoodsInOrder(ids: string[]): Promise<Food[]> {
   return (await db.foods.bulkGet(ids)).filter((food): food is Food => food !== undefined)
 }
 
-export function useFoodSearch(query: string, debounceMs = 150) {
+export function useFoodSearch(query: string, debounceMs = 150, mode: FilterMode = 'search') {
   const { profile } = useProfile()
   const { locale } = useT()
   const [matches, setMatches] = useState<FoodSearchResult[]>([])
@@ -86,8 +93,8 @@ export function useFoodSearch(query: string, debounceMs = 150) {
     [],
   )
 
-  const local = useMemo(() => filterFoodsByProfile(foods, profile, 'search'), [foods, profile])
-  const remote = useMemo(() => filterFoodsByProfile(remoteFoods, profile, 'search'), [remoteFoods, profile])
+  const local = useMemo(() => filterFoodsByProfile(foods, profile, mode), [foods, profile, mode])
+  const remote = useMemo(() => filterFoodsByProfile(remoteFoods, profile, mode), [remoteFoods, profile, mode])
   const visibleFoods = showHidden ? foods : local.filtered
   const visibleRemoteFoods = showHidden ? remoteFoods : remote.filtered
   const results = useMemo(() => {

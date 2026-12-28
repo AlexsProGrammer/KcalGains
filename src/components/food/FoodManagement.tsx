@@ -4,6 +4,7 @@ import { CustomFoodForm } from '@/components/food/CustomFoodForm'
 import { FoodDetailModal } from '@/components/food/FoodDetailModal'
 import { FoodSearchInput } from '@/components/food/FoodSearchInput'
 import { FoodSearchResults } from '@/components/food/FoodSearchResults'
+import { useLogActions } from '@/components/log/LogActions'
 import { Alert } from '@/components/ui/alert'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { db } from '@/db'
@@ -22,6 +23,7 @@ export function FoodManagement() {
   const [isScannerOpen, setIsScannerOpen] = useState(false)
   const [isCreating, setIsCreating] = useState(false)
   const search = useFoodSearch(query)
+  const { logFood } = useLogActions()
 
   const notify = (template: string, food: Food) => showToast(template.replace('{name}', foodName(food, locale)))
 
@@ -70,16 +72,16 @@ export function FoodManagement() {
             </p>
           ) : null}
           <div className="mt-4 max-h-[28rem] overflow-y-auto">
-            {search.isSearching ? <p className="py-4 text-sm text-slate-500">{t.common.searchingLocal}</p> : <FoodSearchResults foods={search.foods} emptyMessage={t.food.noResults} onSelect={setSelectedFood} onDelete={handleDeleteFood} />}
+            {search.isSearching ? <p className="py-4 text-sm text-slate-500">{t.common.searchingLocal}</p> : <FoodSearchResults foods={search.foods} emptyMessage={t.food.noResults} onSelect={setSelectedFood} onDelete={handleDeleteFood} onLog={logFood} />}
           </div>
           {remoteMessage ? <Alert className="mt-4" variant="warning">{remoteMessage}</Alert> : null}
-          {search.remoteResults.length > 0 ? <div className="mt-4"><p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">{t.food.resultsTitle}</p><FoodSearchResults foods={search.remoteResults} onSelect={setSelectedFood} onCache={(food) => void cacheRemoteFood(food)} /></div> : null}
+          {search.remoteResults.length > 0 ? <div className="mt-4"><p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">{t.food.resultsTitle}</p><FoodSearchResults foods={search.remoteResults} onSelect={setSelectedFood} onCache={(food) => void cacheRemoteFood(food)} onLog={logFood} /></div> : null}
           <div className="mt-5 border-t border-slate-800 pt-4">
             {!isCreating ? <button type="button" className="text-sm font-semibold text-accent-text hover:text-accent" onClick={() => setIsCreating(true)}>+ {t.common.addCustomFood}</button> : <CustomFoodForm onSaved={(food) => { setIsCreating(false); setSelectedFood(food); notify(t.food.saved, food) }} onCancel={() => setIsCreating(false)} />}
           </div>
         </CardContent>
       </Card>
-      <FoodDetailModal key={selectedFood?.id ?? 'none'} food={selectedFood} onClose={() => setSelectedFood(null)} onSaved={(food) => { setSelectedFood(food); notify(t.food.updated, food) }} onDelete={(food) => { void handleDeleteFood(food) }} />
+      <FoodDetailModal key={selectedFood?.id ?? 'none'} food={selectedFood} onClose={() => setSelectedFood(null)} onSaved={(food) => { setSelectedFood(food); notify(t.food.updated, food) }} onDelete={(food) => { void handleDeleteFood(food) }} onLog={(food) => { setSelectedFood(null); logFood(food) }} />
       <BarcodeScannerModal open={isScannerOpen} onClose={() => setIsScannerOpen(false)} onFoodResolved={(food) => { setIsScannerOpen(false); setSelectedFood(food) }} />
     </>
   )

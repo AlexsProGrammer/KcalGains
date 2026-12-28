@@ -14,7 +14,7 @@ const food = (id: string, extra: object = {}) => ({
 
 const meal = (id: string, extra: Partial<Meal> = {}): Meal => ({
   id, date: '2026-12-01', mealType: 'lunch',
-  items: [{ foodId: 'food-1', amountInGrams: 100, calories: 100, protein: 10, carbs: 10, fat: 5 }],
+  items: [{ foodId: 'food-1', name: 'food-1', kind: 'food', amountInGrams: 100, calories: 100, protein: 10, carbs: 10, fat: 5 }],
   totalCalories: 100, totalProtein: 10, totalCarbs: 10, totalFat: 5, totalMicros: {} as Meal['totalMicros'], updatedAt: STAMP, ...extra,
 })
 
@@ -40,7 +40,7 @@ async function fillEverything() {
   })
   await db.weightLogs.add({ id: 'weight-1', date: '2026-12-01', weightKg: 80, smoothedWeightKg: 80, updatedAt: STAMP })
   await db.exerciseDefinitions.add({ id: '00000000-0000-4000-8000-000000000001', name: 'Bench', category: 'chest', defaultRestSeconds: 90 })
-  await db.settings.add({ ...DEFAULT_APP_SETTINGS, locale: 'de', foodNotice: { addedAllergens: ['peanuts'], checkFoods: ['Oats'] }, updatedAt: new Date(STAMP) })
+  await db.settings.add({ ...DEFAULT_APP_SETTINGS, locale: 'de', foodNotice: { addedAllergens: ['peanuts'], checkFoods: ['Oats'], checkAiFoods: ['Bowl'] }, updatedAt: new Date(STAMP) })
   await db.trainingContext.add({ id: 'training-context-2026-12-01', date: '2026-12-01', sportType: 'strength', intensity: 'moderate', durationMinutes: 60, seasonPhase: 'offseason' })
   await db.trainingPlans.add({
     id: 'plan-1', title: 'Plan', repeatWeeks: 1, weekStart: '2026-11-30', completedDayIds: [], updatedAt: STAMP,
@@ -113,7 +113,7 @@ describe('export', () => {
   })
 
   it('sets an invalid record aside instead of failing', async () => {
-    const broken = meal('broken', { items: [{ foodId: 'food-1', amountInGrams: 0, calories: 0, protein: 0, carbs: 0, fat: 0 }] })
+    const broken = meal('broken', { items: [{ foodId: 'food-1', name: 'food-1', kind: 'food', amountInGrams: -1, calories: 0, protein: 0, carbs: 0, fat: 0 }] })
     await db.meals.bulkAdd([meal('good'), broken])
 
     const { payload, invalid } = await exportDatabaseToJson()
@@ -217,7 +217,7 @@ describe('import', () => {
   })
 
   it('rejects files from a newer version', async () => {
-    const result = await previewImport(asFile({ ...onlyFoodsAndMeals, version: 6 }))
+    const result = await previewImport(asFile({ ...onlyFoodsAndMeals, version: 7 }))
     expect(result).toEqual({ success: false, error: 'newer-version' })
   })
 

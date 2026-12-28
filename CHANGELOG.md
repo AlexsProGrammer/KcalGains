@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.7.11 – 2026-12-28
+
+### Please check after updating
+- AI imports used to save the values of the whole amount as values "per 100 g". Where that is clear from a logged meal, the food is converted. Other AI foods are listed once for you to check.
+- Calories that a meal had on top of its items are kept as a "Quick entry" or "Other" item. Where the items add up to more than the old total, the total now follows the items.
+
+### Added
+- One selected day for Today and Nutrition. Every "log" action uses it and names the day when it is not today.
+- "Add food" from Today, Nutrition, the food library, a scanned barcode and the quick actions, with a preset amount (100 g, serving, last used), the meal by time of day and live calories.
+- One food picker with search, recent foods, favorite meals, scan, Open Food Facts and "New food", usable with the keyboard. The meal editor, the balancer and the planner use it.
+- Quick entry: a name and calories, macros optional.
+- Meals can be added, edited and deleted from Today, also for past days.
+- Favorite meals get a name, can be renamed and are not saved twice.
+- "Undo" after logging.
+- The planner can swap a food of a planned meal.
+- AI import: choose day and meal, then "View meal".
+
+### Fixed
+- Deleting a food no longer changes old meals: they keep its name and can still be edited.
+- Meal totals always come from the items.
+- Saving an empty meal or an item with 0 g shows a message instead of failing silently.
+- AI import stores new foods per 100 g, names items with 0 g, warns when totals do not match, and a second tap no longer saves the meal again.
+- Quick actions open the form itself: food, camera, weight or today's workout.
+- "1 item" instead of "1 Meal".
+
+### Changed
+- Logging adds to the meal of that day and type instead of creating another one.
+- The meal editor starts with the food picker; item values and micronutrients are under "Details". Totals are calculated and can no longer be typed over.
+- One-time update (database version 18): meal items get their name and micronutrients.
+- New backup format (version 6). Older app versions cannot read new backups.
+
 ## 0.7.10 – 2026-12-28
 
 ### Please check after updating

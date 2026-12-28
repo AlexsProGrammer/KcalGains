@@ -1,7 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { CalendarRange, Check, Play } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { clsx } from 'clsx'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
@@ -30,7 +30,11 @@ export function PlanSection() {
   const { settings } = useSettings()
   const today = useToday()
   const { plans, broken, activePlan, needsChoice, isLoading } = useTrainingPlans()
-  const workouts = useLiveQuery(() => db.workouts.toArray(), [], []) as unknown as WorkoutLog[]
+  const storedWorkouts = useLiveQuery(() => db.workouts.toArray(), []) as unknown as WorkoutLog[] | undefined
+  const workouts = storedWorkouts ?? []
+  const location = useLocation()
+  const navigate = useNavigate()
+  const handledStart = useRef<string | null>(null)
   const [openDate, setOpenDate] = useState<string | null>(null)
   const [logging, setLogging] = useState<PlannedDay | null>(null)
   const { start, dialog: startDialog } = useStartDay(() => setOpenDate(null))
@@ -39,6 +43,18 @@ export function PlanSection() {
   const todayPlanned = activePlan ? getPlannedDay(activePlan, today) : null
   const openDay = activePlan && openDate ? getPlannedDay(activePlan, openDate) : null
   const done = (planned: PlannedDay) => Boolean(activePlan && isDayDone(workouts, activePlan, planned.day.id, planned.weekStart))
+
+  // The quick action "Start workout" arrives here and starts today's session.
+  useEffect(() => {
+    if (!(location.state as { startToday?: boolean } | null)?.startToday) return
+    if (isLoading || storedWorkouts === undefined || handledStart.current === location.key) return
+    handledStart.current = location.key
+    navigate(location.pathname, { replace: true, state: null })
+
+    const trains = todayPlanned && (todayPlanned.day.trainingMode !== 'rest' || todayPlanned.day.exercises.length > 0)
+    if (activePlan && todayPlanned && trains && !done(todayPlanned)) start(activePlan, todayPlanned)
+    else window.setTimeout(() => document.getElementById('running-workout')?.scrollIntoView?.({ block: 'start' }))
+  }, [location, isLoading, storedWorkouts])
 
   function session() {
     if (isLoading) return null

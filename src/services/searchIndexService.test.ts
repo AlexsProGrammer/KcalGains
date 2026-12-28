@@ -18,7 +18,7 @@ it('finds German foods by their English name and keeps the ranking', async () =>
 it('lists recently logged foods first, then all others A–Z', async () => {
   await db.meals.add({
     id: 'm', date: '2026-12-01', mealType: 'lunch', totalCalories: 0, totalProtein: 0, totalCarbs: 0, totalFat: 0, totalMicros: {} as never,
-    items: [{ foodId: 'food-099', amountInGrams: 100, calories: 0, protein: 0, carbs: 0, fat: 0 }],
+    items: [{ name: 'Test', kind: 'food', foodId: 'food-099', amountInGrams: 100, calories: 0, protein: 0, carbs: 0, fat: 0 }],
   })
 
   const names = (await listFoodsForBrowsing('en')).map((food) => food.nameEn!)

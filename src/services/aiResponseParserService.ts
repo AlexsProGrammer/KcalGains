@@ -1,6 +1,10 @@
 import { AiMealResponseSchema } from '@/schemas/aiResponse.schema'
 import { FoodSchema } from '@/schemas/food.schema'
-import type { AiMealResponse, Food } from '@/types'
+import { db } from '@/db'
+import { de } from '@/i18n/de'
+import { en } from '@/i18n/en'
+import { itemMicros, logItems, round, type Logged, type MealType } from '@/services/mealService'
+import type { AiMealItem, AiMealResponse, Food, Locale, MealItem } from '@/types'
 import type { FitnessTrackerDB } from '@/db/schema'
 
 export type ParsedAiResponse =
@@ -8,9 +12,9 @@ export type ParsedAiResponse =
   | { success: false; errors: string[] }
 
 export type LinkedAiFood = {
-  item: AiMealResponse['items'][number]
+  item: AiMealItem
+  /** Missing for a food that is not in the library yet. */
   foodId?: string
-  newFood?: Food
 }
 
 export function extractJsonFromText(rawText: string): string {
@@ -37,36 +41,86 @@ export function extractJsonFromText(rawText: string): string {
   throw new Error('The AI response contains an incomplete JSON object.')
 }
 
-export function parseAndValidateAiResponse(rawText: string): ParsedAiResponse {
+export function parseAndValidateAiResponse(rawText: string, locale: Locale = 'en'): ParsedAiResponse {
   try {
     const parsed = JSON.parse(extractJsonFromText(rawText))
     const validation = AiMealResponseSchema.safeParse(parsed)
     if (!validation.success) return { success: false, errors: validation.error.issues.map((issue) => `${issue.path.join('.') || 'response'}: ${issue.message}`) }
+    const empty = validation.data.items.filter((item) => !(item.grams > 0))
+    if (empty.length > 0) {
+      const template = (locale === 'de' ? de : en).log.aiZeroGrams
+      return { success: false, errors: empty.map((item) => template.replace('{name}', item.name)) }
+    }
     return { success: true, data: validation.data }
   } catch (error) {
     return { success: false, errors: [error instanceof Error ? error.message : 'The AI response could not be parsed.'] }
   }
 }
 
+/** The stated totals and those of the items, when they are more than rounding apart. */
+export function aiTotalsMismatch(meal: AiMealResponse): { stated: number; sum: number } | null {
+  const sum = meal.items.reduce((total, item) => total + item.calories, 0)
+  const tolerance = Math.max(10, sum * 0.05)
+  if (Math.abs(meal.totalCalories - sum) <= tolerance) return null
+  return { stated: Math.round(meal.totalCalories), sum: Math.round(sum) }
+}
+
+const normalizeName = (name: string) => name.trim().toLocaleLowerCase()
+
+function findByName(catalog: Food[], name: string): Food | undefined {
+  const wanted = normalizeName(name)
+  return catalog.find((food) => [food.name, food.nameEn].some((entry) => entry && normalizeName(entry) === wanted))
+}
+
 export async function resolveAndLinkFoods(aiMeal: AiMealResponse, database: FitnessTrackerDB): Promise<LinkedAiFood[]> {
   const catalog = await database.foods.toArray()
-  return aiMeal.items.map((item) => {
-    const normalizedName = item.name.trim().toLocaleLowerCase()
-    const existing = catalog.find((food) => [food.name, food.nameEn].some((name) => name?.trim().toLocaleLowerCase() === normalizedName))
-    if (existing) return { item, foodId: existing.id }
+  return aiMeal.items.map((item) => ({ item, foodId: findByName(catalog, item.name)?.id }))
+}
 
-    const newFood = FoodSchema.parse({
-      id: `ai-${crypto.randomUUID()}`,
-      name: item.name.trim(),
-      servingSize: 100,
-      calories: item.calories,
-      protein: item.protein,
-      carbs: item.carbs,
-      fat: item.fat,
-      fiber: 0,
-      isCustom: true,
-      createdAt: new Date().toISOString(),
-    })
-    return { item, foodId: newFood.id, newFood }
+/** The answer holds the values of the whole amount; a food holds them per 100 g. */
+export function foodFromAiItem(item: AiMealItem): Food {
+  const per100 = (value: number) => round((value * 100) / item.grams)
+  return FoodSchema.parse({
+    id: `ai-${crypto.randomUUID()}`,
+    name: item.name.trim(),
+    servingSize: round(item.grams),
+    calories: per100(item.calories),
+    protein: per100(item.protein),
+    carbs: per100(item.carbs),
+    fat: per100(item.fat),
+    fiber: 0,
+    isCustom: true,
+    createdAt: new Date().toISOString(),
+  })
+}
+
+/** Creates the missing foods and logs the items. Amounts are those shown in the preview. */
+export async function saveAiMeal(items: AiMealItem[], date: string, mealType: MealType): Promise<Logged> {
+  return db.transaction('rw', db.foods, db.meals, async () => {
+    const catalog = await db.foods.toArray()
+    const mealItems: MealItem[] = []
+
+    for (const item of items) {
+      let food = findByName(catalog, item.name)
+      if (!food) {
+        food = foodFromAiItem(item)
+        await db.foods.add(food)
+        catalog.push(food)
+      }
+
+      mealItems.push({
+        foodId: food.id,
+        name: item.name.trim(),
+        kind: 'food',
+        amountInGrams: item.grams,
+        calories: round(item.calories),
+        protein: round(item.protein),
+        carbs: round(item.carbs),
+        fat: round(item.fat),
+        micros: itemMicros(food, item.grams),
+      })
+    }
+
+    return logItems(date, mealType, mealItems)
   })
 }

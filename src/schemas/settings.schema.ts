@@ -128,6 +128,8 @@ export const FoodNoticeSchema = z.object({
   addedAllergens: z.array(AllergenTagSchema).default([]),
   /** Names of foods whose values may not be per 100 g. */
   checkFoods: z.array(z.string()).default([]),
+  /** AI imports whose values may be for the whole amount instead of per 100 g. */
+  checkAiFoods: z.array(z.string()).default([]),
 })
 export type FoodNotice = z.infer<typeof FoodNoticeSchema>
 
