@@ -35,7 +35,7 @@ async function fillEverything() {
   await db.dailyLogs.add({ id: 'log-1', date: '2026-12-01', targetCalories: 2000, targetProtein: 150, targetCarbs: 200, targetFat: 60 })
   await db.profile.add({
     id: 'primary-profile', targetCalories: 2000, targetMacros: { protein: 150, carbs: 200, fat: 60 },
-    activityLevel: 'moderate', goal: 'maintain', allergens: [], dietaryPattern: 'standard', sweatType: 'normal',
+    activityLevel: 'moderate', goal: 'maintain', allergens: [], dietaryPattern: 'standard',
     goalRateKgPerWeek: 0, updatedAt: STAMP,
   })
   await db.weightLogs.add({ id: 'weight-1', date: '2026-12-01', weightKg: 80, smoothedWeightKg: 80, updatedAt: STAMP })
@@ -217,7 +217,7 @@ describe('import', () => {
   })
 
   it('rejects files from a newer version', async () => {
-    const result = await previewImport(asFile({ ...onlyFoodsAndMeals, version: 5 }))
+    const result = await previewImport(asFile({ ...onlyFoodsAndMeals, version: 6 }))
     expect(result).toEqual({ success: false, error: 'newer-version' })
   })
 
@@ -274,5 +274,22 @@ describe('updatedAt', () => {
   it('keeps an imported timestamp', async () => {
     await importJson({ version: 2, exportedAt: STAMP, meals: [meal('meal-1')] }, 'merge')
     expect((await db.meals.get('meal-1'))?.updatedAt).toBe(STAMP)
+  })
+})
+
+describe('backups from before one weight per day', () => {
+  it('merges weights and keeps training in the activity level', async () => {
+    await fillEverything()
+    const { payload } = await exportDatabaseToJson()
+    const old = JSON.parse(JSON.stringify({ ...payload, version: 4 }))
+    old.weightLogs.push({ ...old.weightLogs[0], id: 'weight-2', weightKg: 82, updatedAt: '2026-12-02T10:00:00.000Z' })
+    delete old.settings[0].trainingCalories
+
+    await wipe()
+    expect(await importJson(old, 'overwrite')).toMatchObject({ success: true })
+
+    expect(await db.weightLogs.toArray()).toMatchObject([{ id: 'weight-2026-12-01', weightKg: 82 }])
+    expect((await db.dailyLogs.toArray()).map((log) => log.id)).toEqual(['2026-12-01'])
+    expect((await db.settings.toArray())[0].trainingCalories).toBe('included')
   })
 })

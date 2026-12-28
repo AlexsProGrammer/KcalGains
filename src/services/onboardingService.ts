@@ -2,10 +2,11 @@ import { db } from '@/db'
 import { getProfile, updateProfile } from '@/db/profileRepository'
 import { getSettings, updateSettings } from '@/db/settingsRepository'
 import { followPlan, writePlan } from '@/services/trainingPlanService'
+import { saveWeight } from '@/services/weightService'
 import { ProfileSchema } from '@/schemas/profile.schema'
 import { TRAINING_PLAN_DAY_KEYS, TrainingPlanSchema } from '@/schemas/trainingPlan.schema'
 import { WeightEntrySchema } from '@/schemas/weightLog.schema'
-import type { AccentName, ActivityLevel, AllergenTag, BiologicalSex, DietaryPattern, FitnessGoal, SweatType } from '@/types'
+import type { AccentName, ActivityLevel, AllergenTag, BiologicalSex, DietaryPattern, FitnessGoal, TrainingCalories } from '@/types'
 import { getWeekStart, toDateKey } from '@/utils/dates'
 
 export type WizardForm = {
@@ -17,7 +18,8 @@ export type WizardForm = {
   goal: FitnessGoal
   goalRate: string
   dietaryPattern: DietaryPattern
-  sweatType: SweatType
+  /** Not edited here; it decides what the activity levels mean. */
+  trainingCalories: TrainingCalories
   allergens: AllergenTag[]
   accent: AccentName
   createPlan: boolean
@@ -27,23 +29,26 @@ export type StarterPlanTexts = { title: string }
 
 /** The stored values the wizard starts with. */
 export async function loadWizardForm(): Promise<WizardForm> {
-  const [profile, settings, latestWeight, planCount] = await Promise.all([
+  const [profile, settings, latestWeight, planCount, profileCount] = await Promise.all([
     getProfile(),
     getSettings(),
     db.weightLogs.orderBy('date').last(),
     db.trainingPlans.count(),
+    db.profile.count(),
   ])
+  const trainingCalories = settings.trainingCalories ?? 'separate'
+  const activityLevel = profileCount === 0 && trainingCalories === 'separate' ? 'light' : profile.activityLevel
 
   return {
     heightCm: profile.heightCm?.toString() ?? '',
     birthYear: profile.birthYear?.toString() ?? '',
     sex: profile.sex ?? '',
     weightKg: (latestWeight?.weightKg ?? profile.weightKg)?.toString() ?? '',
-    activityLevel: profile.activityLevel,
+    activityLevel: trainingCalories === 'separate' && activityLevel === 'athlete' ? 'active' : activityLevel,
+    trainingCalories,
     goal: profile.goal,
     goalRate: profile.goalRateKgPerWeek.toString(),
     dietaryPattern: profile.dietaryPattern,
-    sweatType: profile.sweatType,
     allergens: profile.allergens,
     accent: settings.accent,
     createPlan: planCount === 0,
@@ -96,23 +101,12 @@ export async function saveOnboarding(form: WizardForm, planTexts: StarterPlanTex
       goal: form.goal,
       goalRateKgPerWeek: Number(form.goalRate) || 0,
       dietaryPattern: form.dietaryPattern,
-      sweatType: form.sweatType,
       allergens: form.allergens,
     })
 
     // An unchanged weight on a later run is not a new measurement.
     const latest = await db.weightLogs.orderBy('date').last()
-    if (latest?.weightKg !== weightKg) {
-      const date = toDateKey()
-      const today = await db.weightLogs.where('date').equals(date).last()
-      await db.weightLogs.put(WeightEntrySchema.parse({
-        ...today,
-        id: today?.id ?? crypto.randomUUID(),
-        date,
-        weightKg,
-        smoothedWeightKg: weightKg,
-      }))
-    }
+    if (latest?.weightKg !== weightKg) await saveWeight(toDateKey(), weightKg)
 
     if (form.createPlan) {
       const plan = buildStarterPlan(form.goal, planTexts)

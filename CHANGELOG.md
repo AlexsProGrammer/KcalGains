@@ -1,5 +1,40 @@
 # Changelog
 
+## 0.7.10 – 2026-12-28
+
+### Please check after updating
+- Your activity level is treated as already containing sport, so **training days no longer add calories**. A Gym day target is about 430 kcal lower than before. A card on Today explains this and lets you switch to "Added on each training day".
+- Without height, weight, birth year and sex, the app now shows "Complete your profile" instead of a target.
+
+### Fixed
+- Today, Nutrition, Progress, the planner, the balancer and the AI prompt use the same weight, target and remaining calories. Before, several of them ignored your logged weight or training day.
+- The AI prompt asks for what is left today, not for the whole day.
+- Training presets now use your values. The fixed amounts and the hidden season amounts (such as +250 kcal for "Offseason") are gone.
+- Two presets of the same type can be told apart, and a preset's intensity and duration are shown.
+- Changing your profile no longer changes the targets of past days.
+- Pages no longer load forever when there is no profile.
+- Calcium and vitamin D targets are no longer lowered from age 65.
+- "Default view for lists and charts" now applies to Progress.
+
+### Added
+- One weight per day; logging again updates it.
+- "Training calories": included in the activity level, or added per training day (the default for new users), with activity levels for daily life without sport.
+- A workout on a rest day counts with the matching preset.
+- The calculation, such as "2,663 + 180 Gym = 2,843 kcal", on Today and Train, and the preset's drinking amount on Train.
+- A preset's sodium and potassium raise that day's targets. Presets have a fat value.
+- Your own calories and macros can be entered when automatic targets are off.
+- Adaptive TDEE shows its progress and offers "Use my measured TDEE". It is never used without asking.
+- "Reset to default" for micronutrient targets.
+
+### Changed
+- Health constraints are part of "Body & goal", so each field appears once.
+- Preset carbs are calculated from calories, protein and fat.
+- Presets are saved directly from their dialog; "Save all changes" is gone.
+- Removed "Sweat type" and "Snapshot daily targets".
+- Only micronutrient targets you changed are stored.
+- One-time update (database version 17): weights of the same day are merged (the newest is kept; without timestamps the average, with the values in the note).
+- New backup format (version 5). Older app versions cannot read new backups.
+
 ## 0.7.9 – 2026-12-28
 
 ### Fixed

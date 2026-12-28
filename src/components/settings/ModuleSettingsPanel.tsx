@@ -4,11 +4,17 @@ import { Field, SelectInput } from '@/components/ui/field'
 import { Toggle } from '@/components/ui/toggle'
 import { useSettings } from '@/hooks/useSettings'
 import { useT } from '@/i18n'
+import { copyCalculatedTargets } from '@/services/daySummaryService'
 import type { ViewMode } from '@/types'
 
 export function ModuleSettingsPanel() {
   const { settings, setSetting } = useSettings()
   const { t } = useT()
+
+  async function setTargetSetting(key: 'moduleChaining' | 'autoTargetsFromGoal', checked: boolean) {
+    if (!checked) await copyCalculatedTargets()
+    await setSetting(key, checked)
+  }
 
   return (
     <Card>
@@ -16,7 +22,7 @@ export function ModuleSettingsPanel() {
       <CardContent className="space-y-3">
         <Toggle
           checked={settings.moduleChaining}
-          onChange={(checked) => void setSetting('moduleChaining', checked)}
+          onChange={(checked) => void setTargetSetting('moduleChaining', checked)}
           label={t.more.connectModules}
           description={t.more.connectModulesDesc}
         />
@@ -29,17 +35,10 @@ export function ModuleSettingsPanel() {
         />
         <Toggle
           checked={settings.autoTargetsFromGoal}
-          onChange={(checked) => void setSetting('autoTargetsFromGoal', checked)}
+          onChange={(checked) => void setTargetSetting('autoTargetsFromGoal', checked)}
           label={t.more.deriveTargets}
           disabled={!settings.moduleChaining}
           description={t.more.deriveTargetsDesc}
-        />
-        <Toggle
-          checked={settings.snapshotTargetsToDailyLog}
-          onChange={(checked) => void setSetting('snapshotTargetsToDailyLog', checked)}
-          label={t.more.snapshotTargets}
-          disabled={!settings.moduleChaining}
-          description={t.more.snapshotTargetsDesc}
         />
         <Field label={t.more.defaultView}>
           <SelectInput value={settings.defaultView} onChange={(event) => void setSetting('defaultView', event.target.value as ViewMode)}>

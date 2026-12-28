@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { db } from '@/db'
 import { addSplitAllergens, hasUnclearBasis, mergeFoodNotice, repairFood } from '@/db/foodDataRepair'
 import { isCopiedPlanDay } from '@/db/migrations'
+import { dropDefaultMicronutrientTargets, keepTrainingInActivity, mergeWeightsPerDay, rekeyDailyLogs } from '@/db/targetMigrations'
 import { getSettings, updateSettings } from '@/db/settingsRepository'
 import type { FoodNotice } from '@/schemas/settings.schema'
 import {
@@ -13,11 +14,13 @@ import {
 } from '@/services/backupTables'
 import { toDateKey } from '@/utils/dates'
 
-export const BACKUP_VERSION = 4
+export const BACKUP_VERSION = 5
 /** Older files hold food data that needs the same repair as the database upgrade. */
 const FIRST_VERSION_WITH_ALLERGEN_STATUS = 3
 /** Older files hold plan days copied into `trainingContext`, which would override the plan. */
 const FIRST_VERSION_WITH_CALCULATED_PLAN_DAYS = 4
+/** Older files can hold several weights per day and settings from before the training calories choice. */
+const FIRST_VERSION_WITH_ONE_WEIGHT_PER_DAY = 5
 
 export type { BackupTableName }
 export type BackupSectionName = BackupTableName | 'local'
@@ -287,6 +290,19 @@ export async function previewImport(file: File): Promise<PreviewResult> {
   const tables = {} as ImportPreview['tables']
   const notice: FoodNotice = { addedAllergens: [], checkFoods: [] }
 
+  const beforeDayData = source.version < FIRST_VERSION_WITH_ONE_WEIGHT_PER_DAY
+
+  function upgradeTargets(name: BackupTableName, entry: unknown): unknown {
+    if (!beforeDayData || !isObject(entry)) return entry
+    if (name === 'profile') return dropDefaultMicronutrientTargets(entry)
+    if (name === 'settings' && (source.profile?.length ?? 0) > 0) {
+      const settings = { ...entry }
+      keepTrainingInActivity(settings)
+      return settings
+    }
+    return entry
+  }
+
   function upgrade(name: BackupTableName, entry: unknown): unknown {
     if (source.version >= FIRST_VERSION_WITH_ALLERGEN_STATUS || !isObject(entry)) return entry
     if (name === 'foods') {
@@ -307,12 +323,14 @@ export async function previewImport(file: File): Promise<PreviewResult> {
     if (name === 'trainingContext' && source.version < FIRST_VERSION_WITH_CALCULATED_PLAN_DAYS) {
       incoming = incoming?.filter((entry) => !(isObject(entry) && isCopiedPlanDay(entry)))
     }
+    if (name === 'weightLogs' && beforeDayData) incoming = incoming && mergeWeightsPerDay(incoming)
+    if (name === 'dailyLogs' && beforeDayData) incoming = incoming && rekeyDailyLogs(incoming)
     const records: Row[] = []
     const skippedIds = (source.invalidRecords ?? []).filter((entry) => entry.table === name).map((entry) => entry.id)
     let skipped = skippedIds.length
 
     for (const entry of incoming ?? []) {
-      const checked = check(name, schema, upgrade(name, entry))
+      const checked = check(name, schema, upgradeTargets(name, upgrade(name, entry)))
       if (checked.ok) {
         records.push(checked.parsed as Row)
       } else {

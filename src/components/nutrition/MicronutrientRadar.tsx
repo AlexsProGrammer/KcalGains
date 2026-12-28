@@ -37,9 +37,11 @@ const unitMap: Record<MicronutrientKey, string> = {
 
 type MicronutrientRadarProps = {
   meals: Meal[]
+  /** The day's training preset, which raises sodium and potassium. */
+  offsets?: { sodiumMg: number; potassiumMg: number }
 }
 
-export function MicronutrientRadar({ meals }: MicronutrientRadarProps) {
+export function MicronutrientRadar({ meals, offsets }: MicronutrientRadarProps) {
   const { t } = useT()
   const { settings } = useSettings()
   const profile = useLiveQuery(async () => {
@@ -59,7 +61,7 @@ export function MicronutrientRadar({ meals }: MicronutrientRadarProps) {
   const coverage = micronutrientCoverage(items.map((item) => ({ calories: item.calories, food: foodById.get(item.foodId) })))
   const coverageNote = (share: number) => (share < 0.995 ? t.nutrition.coverage.replace('{percent}', String(Math.round(share * 100))) : null)
 
-  const targets = resolveMicronutrientTargets(profile)
+  const targets = resolveMicronutrientTargets(profile, offsets)
   const notable = MICRONUTRIENT_KEYS.filter((key) => targets[key] > 0).map((key) => ({
     key,
     label: labelMap[key],

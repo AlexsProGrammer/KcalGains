@@ -1,26 +1,23 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Calculator, Check, Plus, WandSparkles } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Alert } from '@/components/ui/alert'
 import { useT } from '@/i18n'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Field, SelectInput } from '@/components/ui/field'
 import { db } from '@/db'
-import { useDayContext } from '@/hooks/useDayContext'
+import { useDaySummary } from '@/hooks/useDaySummary'
 import { useMealBalancer } from '@/hooks/useMealBalancer'
 import { useMealLogger } from '@/hooks/useMealLogger'
 import { useProfile } from '@/hooks/useProfile'
-import { useSettings } from '@/hooks/useSettings'
 import { filterFoodsByProfile } from '@/services/foodFilterService'
 import { readBalancerTemplateFromSession } from '@/services/favoritesService'
 import { MacroTargetControls } from '@/components/balancer/MacroTargetControls'
 import { OptimizationErrorAlert } from '@/components/balancer/OptimizationErrorAlert'
 import { BalancerResultsCard } from '@/components/balancer/BalancerResultsCard'
 import { SelectedFoodList } from '@/components/balancer/SelectedFoodList'
-import { resolveDailyTargets } from '@/services/targetResolverService'
 import type { Food } from '@/types'
-import { useToday } from '@/hooks/useToday'
 import { toDateKey } from '@/utils/dates'
 import { foodName } from '@/utils/foodName'
 import { hiddenSummary } from '@/components/food/hiddenSummary'
@@ -29,10 +26,9 @@ import { showToast } from '@/components/ui/toastStore'
 export function BalancerContainer() {
   const { t, locale } = useT()
   const { profile: currentProfile } = useProfile()
-  const { settings: appSettings } = useSettings()
   const foods = useLiveQuery(() => db.foods.orderBy('name').toArray(), [], [])
-  const profile = useLiveQuery(() => db.profile.toCollection().first(), [])
-  const settings = useLiveQuery(() => db.settings.get('app-settings'), [])
+  const summary = useDaySummary()
+  const target = summary.status === 'ready' ? summary.target : undefined
   const balancer = useMealBalancer({ maxBudget: currentProfile?.budgetPerDay })
   const { commitBalancedMealToLog } = useMealLogger()
   const [query, setQuery] = useState('')
@@ -41,43 +37,12 @@ export function BalancerContainer() {
   const filteredFoodPool = filterFoodsByProfile(foods, currentProfile)
   const visibleFoods = filteredFoodPool.filtered.filter((food) => foodName(food, locale).toLowerCase().includes(query.toLowerCase())).slice(0, 24)
   const names = new Map(balancer.selectedFoods.map((food) => [food.id, foodName(food, locale)]))
-  const targetSource = resolveDailyTargets({ profile, settings, recentWeightKg: profile?.weightKg }).source
   const foodMap = new Map(foods.map((food) => [food.id, food]))
-  const today = useToday()
-  const todayContext = useDayContext(today)?.context
-  const activeTrainingMode = useMemo(() => {
-    if (!todayContext) return appSettings.trainingModes[0] ?? null
-    return appSettings.trainingModes.find((mode) => mode.sportType === todayContext.sportType) ?? {
-      id: todayContext.sportType,
-      label: todayContext.sportType,
-      sportType: todayContext.sportType,
-      description: `${todayContext.intensity} • ${todayContext.durationMinutes} min`,
-      intensity: todayContext.intensity,
-      durationMinutes: todayContext.durationMinutes,
-      seasonPhase: todayContext.seasonPhase,
-      caloriesDelta: 0,
-      proteinDelta: 0,
-      carbsDelta: 0,
-      fatDelta: 0,
-      sodiumMgDelta: 0,
-      potassiumMgDelta: 0,
-      hydrationMl: 0,
-      notes: '',
-    }
-  }, [appSettings.trainingModes, todayContext])
 
   useEffect(() => {
-    if (settings?.moduleChaining === false || settings?.autoTargetsFromGoal === false) return
-
-    const resolved = resolveDailyTargets({ profile, settings, recentWeightKg: profile?.weightKg })
-    balancer.setTargets({
-      calories: resolved.calories,
-      protein: resolved.protein,
-      carbs: resolved.carbs,
-      fat: resolved.fat,
-      maxBudget: currentProfile?.budgetPerDay ?? 15,
-    })
-  }, [profile, settings, currentProfile?.budgetPerDay])
+    if (!target) return
+    balancer.setTargets({ ...target, maxBudget: currentProfile?.budgetPerDay ?? 15 })
+  }, [target?.calories, target?.protein, target?.carbs, target?.fat, currentProfile?.budgetPerDay])
 
   useEffect(() => {
     const template = readBalancerTemplateFromSession()

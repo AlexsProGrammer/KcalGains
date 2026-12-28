@@ -11,6 +11,12 @@ export const DensitySchema = z.enum(['comfortable', 'compact'])
 export const ReduceMotionSchema = z.enum(['system', 'on', 'off'])
 export const MicronutrientViewSchema = z.enum(['radar', 'list'])
 
+/**
+ * `separate`: the activity level describes daily life, and training days add the preset's calories.
+ * `included`: the activity level already contains sport, and training days add nothing.
+ */
+export const TrainingCaloriesSchema = z.enum(['separate', 'included'])
+
 export const TrainingModePresetSchema = z.object({
   id: z.string().min(1),
   label: z.string().min(1),
@@ -40,7 +46,7 @@ export const DEFAULT_TRAINING_MODES = [
     seasonPhase: 'offseason',
     caloriesDelta: 180,
     proteinDelta: 30,
-    carbsDelta: 60,
+    carbsDelta: 15,
     fatDelta: 0,
     sodiumMgDelta: 0,
     potassiumMgDelta: 200,
@@ -57,7 +63,7 @@ export const DEFAULT_TRAINING_MODES = [
     seasonPhase: 'competition_prep',
     caloriesDelta: 420,
     proteinDelta: 10,
-    carbsDelta: 120,
+    carbsDelta: 95,
     fatDelta: 0,
     sodiumMgDelta: 500,
     potassiumMgDelta: 250,
@@ -74,7 +80,7 @@ export const DEFAULT_TRAINING_MODES = [
     seasonPhase: 'offseason',
     caloriesDelta: 220,
     proteinDelta: 0,
-    carbsDelta: 85,
+    carbsDelta: 55,
     fatDelta: 0,
     sodiumMgDelta: 200,
     potassiumMgDelta: 150,
@@ -91,7 +97,7 @@ export const DEFAULT_TRAINING_MODES = [
     seasonPhase: 'offseason',
     caloriesDelta: 220,
     proteinDelta: 20,
-    carbsDelta: 80,
+    carbsDelta: 35,
     fatDelta: 0,
     sodiumMgDelta: 0,
     potassiumMgDelta: 180,
@@ -131,7 +137,10 @@ export const AppSettingsSchema = z.object({
   moduleChaining: z.boolean().default(true),
   autoWeightFromLogs: z.boolean().default(true),
   autoTargetsFromGoal: z.boolean().default(true),
-  snapshotTargetsToDailyLog: z.boolean().default(true),
+  /** No default, so that the database upgrade can tell whether it was ever chosen. Missing means `separate`. */
+  trainingCalories: TrainingCaloriesSchema.optional(),
+  /** Shown once to users from before this setting existed. */
+  trainingCaloriesNotice: z.boolean().optional(),
   defaultView: ViewModeSchema.default('graph'),
   accent: AccentSchema.default('emerald'),
   todayHero: TodayHeroSchema.default('ring'),

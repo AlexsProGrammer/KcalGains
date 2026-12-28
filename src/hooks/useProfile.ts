@@ -12,7 +12,7 @@ const FALLBACK_PROFILE: Profile = ProfileSchema.parse({
 })
 
 export function useProfile() {
-  const stored = useLiveQuery(async () => (await db.profile.get(PROFILE_SINGLETON_ID)) ?? (await db.profile.toCollection().first()), [])
+  const stored = useLiveQuery(async () => (await db.profile.get(PROFILE_SINGLETON_ID)) ?? (await db.profile.toCollection().first()) ?? null, [])
 
   const profile = useMemo(() => {
     const parsed = ProfileSchema.safeParse(stored)
@@ -21,5 +21,6 @@ export function useProfile() {
 
   const saveProfile = useCallback(async (updates: Partial<Profile>) => updateProfile(updates), [])
 
-  return { profile, isLoading: stored === undefined, saveProfile }
+  // `profile` falls back to defaults; `hasProfile` tells whether the user has one.
+  return { profile, isLoading: stored === undefined, hasProfile: Boolean(stored), saveProfile }
 }

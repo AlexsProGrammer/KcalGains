@@ -41,6 +41,8 @@ export function contextForMode(date: string, mode: string): TrainingDayContext {
     id: `training-context-${date}`,
     date,
     sportType: mode,
+    // A plan day names a preset id, or a sport type in plans from older versions.
+    presetId: mode,
     intensity: rest ? 'low' : 'moderate',
     durationMinutes: rest ? 0 : 60,
     seasonPhase: rest ? 'recovery' : 'offseason',

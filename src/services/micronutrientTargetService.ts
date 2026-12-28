@@ -88,25 +88,25 @@ export function resolveMicronutrientTargets(
 ): MicronutrientTargets {
   const sex = profile?.sex ?? 'male'
   const base = sex === 'female' ? DEFAULT_FEMALE_TARGETS : DEFAULT_MALE_TARGETS
-  const age = profile?.birthYear ? Math.max(18, new Date().getFullYear() - profile.birthYear) : 35
   const overrides = profile?.micronutrientTargets ?? {}
 
-  const adjusted = {
+  return {
     ...base,
     ...overrides,
     sodiumMg: (overrides.sodiumMg ?? base.sodiumMg) + (offsets?.sodiumMg ?? 0),
     potassiumMg: (overrides.potassiumMg ?? base.potassiumMg) + (offsets?.potassiumMg ?? 0),
   }
+}
 
-  if (age >= 65) {
-    return {
-      ...adjusted,
-      vitaminDMcg: Math.max(15, adjusted.vitaminDMcg * 0.8),
-      calciumMg: Math.max(800, adjusted.calciumMg * 0.9),
-    }
-  }
-
-  return adjusted
+/** The entered values that differ from the default, which are the only ones to store. */
+export function changedMicronutrientTargets(
+  entered: Partial<Record<MicronutrientKey, number>>,
+  sex: Profile['sex'],
+): Partial<MicronutrientTargets> {
+  const defaults = resolveMicronutrientTargets({ sex })
+  return Object.fromEntries(
+    MICRONUTRIENT_KEYS.filter((key) => entered[key] !== undefined && entered[key] !== defaults[key]).map((key) => [key, entered[key]]),
+  )
 }
 
 /** The unit is the end of the key: `…Mg` or `…Mcg`. A missing value shows as a dash. */

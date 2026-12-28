@@ -4,7 +4,8 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Field, SelectInput, TextInput } from '@/components/ui/field'
 import { db } from '@/db'
-import { WeightEntrySchema } from '@/schemas/weightLog.schema'
+import { weightId } from '@/schemas/weightLog.schema'
+import { saveWeight } from '@/services/weightService'
 import type { WeightEntry } from '@/types'
 import { useToday } from '@/hooks/useToday'
 import { showToast } from '@/components/ui/toastStore'
@@ -34,15 +35,7 @@ export function WeightHistoryList({ viewMode }: WeightHistoryListProps) {
     setError(null)
 
     try {
-      const parsed = WeightEntrySchema.parse({
-        id: crypto.randomUUID(),
-        date: draft.date || today,
-        weightKg: Number(draft.weightKg),
-        smoothedWeightKg: Number(draft.weightKg),
-        note: draft.note.trim() || undefined,
-      })
-
-      await db.weightLogs.put(parsed)
+      await saveWeight(draft.date || today, Number(draft.weightKg), draft.note.trim() || undefined)
       setDraft(EMPTY_FORM)
       showToast('Weight logged.')
     } catch {
@@ -51,15 +44,27 @@ export function WeightHistoryList({ viewMode }: WeightHistoryListProps) {
   }
 
   async function updateEntry(entry: WeightEntry, nextWeight: string, nextNote: string) {
-    const value = Number(nextWeight)
-    const parsed = WeightEntrySchema.parse({
-      ...entry,
-      weightKg: value,
-      smoothedWeightKg: value,
-      note: nextNote.trim() || undefined,
+    if (Number(nextWeight) === entry.weightKg && nextNote.trim() === (entry.note ?? '')) return
+    setError(null)
+    try {
+      await saveWeight(entry.date, Number(nextWeight), nextNote)
+      showToast('Weight updated.')
+    } catch {
+      setError('Use a weight between 30 and 350 kg.')
+    }
+  }
+
+  /** The date is part of the ID, so the entry is stored anew. An entry of the target day is not overwritten. */
+  async function moveEntry(entry: WeightEntry, date: string) {
+    setError(null)
+    await db.transaction('rw', db.weightLogs, async () => {
+      if (await db.weightLogs.get(weightId(date))) {
+        setError(t.targets.weightDateTaken)
+        return
+      }
+      await db.weightLogs.delete(entry.id)
+      await saveWeight(date, entry.weightKg, entry.note)
     })
-    await db.weightLogs.put(parsed)
-    showToast('Weight updated.')
   }
 
   async function deleteEntry(entry: WeightEntry) {
@@ -97,7 +102,7 @@ export function WeightHistoryList({ viewMode }: WeightHistoryListProps) {
                   <TextInput type="date" defaultValue={entry.date} onBlur={(event) => {
                     const nextDate = event.target.value
                     if (!nextDate || nextDate === entry.date) return
-                    void db.weightLogs.put({ ...entry, date: nextDate })
+                    void moveEntry(entry, nextDate)
                   }} />
                 </Field>
 

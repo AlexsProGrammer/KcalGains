@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ProfileSchema } from '@/schemas/profile.schema'
-import { resolveMicronutrientTargets } from '@/services/micronutrientTargetService'
+import { changedMicronutrientTargets, resolveMicronutrientTargets } from '@/services/micronutrientTargetService'
 
 describe('micronutrient targets', () => {
   it('accepts explicit micronutrient target overrides in the profile schema', () => {
@@ -39,5 +39,16 @@ describe('micronutrient targets', () => {
     expect(targets.sodiumMg).toBe(1200)
     expect(targets.potassiumMg).toBe(2400)
     expect(targets.magnesiumMg).toBe(250)
+  })
+})
+
+describe('stored micronutrient targets', () => {
+  it('does not lower targets with age', () => {
+    expect(resolveMicronutrientTargets({ sex: 'male', birthYear: 1940 })).toMatchObject({ calciumMg: 1000, vitaminDMcg: 20 })
+  })
+
+  it('keeps only changed values', () => {
+    expect(changedMicronutrientTargets({ ironMg: 10, zincMg: 14 }, 'male')).toEqual({ zincMg: 14 })
+    expect(changedMicronutrientTargets({ ironMg: 10 }, 'female')).toEqual({ ironMg: 10 })
   })
 })

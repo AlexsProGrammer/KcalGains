@@ -7,7 +7,6 @@ import { StorageStatus } from '@/components/StorageStatus'
 import { AiBridgeContainer } from '@/components/ai-bridge/AiBridgeContainer'
 import { AppearanceSettings } from '@/components/settings/AppearanceSettings'
 import { ModuleSettingsPanel } from '@/components/settings/ModuleSettingsPanel'
-import { AllergyConstraintsForm } from '@/components/settings/AllergyConstraintsForm'
 import { ProfileGoalForm } from '@/components/settings/ProfileGoalForm'
 import { TrainingModeSettingsForm } from '@/components/settings/TrainingModeSettingsForm'
 import { Button } from '@/components/ui/button'
@@ -172,7 +171,7 @@ export function MorePage() {
   const section = location.pathname.replace(/^\/more\//, '').split('/')[0] || 'profile'
 
   const contentMap: Record<string, React.ReactNode> = {
-    profile: <div className="space-y-4"><ProfileGoalForm /><AllergyConstraintsForm /></div>,
+    profile: <ProfileGoalForm />,
     training: <TrainingModeSettingsForm />,
     appearance: <AppearanceSettings />,
     modules: <ModuleSettingsPanel />,

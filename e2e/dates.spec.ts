@@ -59,5 +59,5 @@ test('Today and Train show the training day of the local date', async ({ page })
   await expect(page.getByText(/cardio/i).first()).toBeVisible()
 
   await page.goto('/train')
-  await expect(page.getByText(/60 min/).first()).toBeVisible()
+  await expect(page.getByText(/50 min/).first()).toBeVisible()
 })

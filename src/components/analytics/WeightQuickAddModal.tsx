@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { db } from '@/db'
-import { WeightEntrySchema } from '@/schemas/weightLog.schema'
+import { saveWeight } from '@/services/weightService'
 import { useToday } from '@/hooks/useToday'
 import { Dialog, DialogClose } from '@/components/ui/dialog'
 import { showToast } from '@/components/ui/toastStore'
@@ -35,16 +34,7 @@ export function WeightQuickAddModal({ open, onClose, defaultDate }: WeightQuickA
     setError(null)
 
     try {
-      const value = Number(weightKg)
-      const entry = WeightEntrySchema.parse({
-        id: crypto.randomUUID(),
-        date,
-        weightKg: value,
-        smoothedWeightKg: value,
-        note: note.trim() || undefined,
-      })
-
-      await db.weightLogs.put(entry)
+      const entry = await saveWeight(date, Number(weightKg), note.trim() || undefined)
       showToast(t.common.weightSaved.replace('{weight}', entry.weightKg.toFixed(1)).replace('{date}', entry.date))
       close()
     } catch {

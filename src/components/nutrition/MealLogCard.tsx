@@ -10,13 +10,14 @@ import type { Food, Meal, Profile } from '@/types'
 type MealLogCardProps = {
   meal: Meal
   profile?: Profile | null
+  offsets?: { sodiumMg: number; potassiumMg: number }
   onEdit?: (meal: Meal) => void
   onDelete?: (mealId: string) => void
   onFavorite?: (meal: Meal) => void
   onUseInBalancer?: (meal: Meal) => void
 }
 
-export function MealLogCard({ meal, profile, onEdit, onDelete, onFavorite, onUseInBalancer }: MealLogCardProps) {
+export function MealLogCard({ meal, profile, offsets, onEdit, onDelete, onFavorite, onUseInBalancer }: MealLogCardProps) {
   const { t, locale } = useT()
   const [itemsOpen, setItemsOpen] = useState(false)
 
@@ -113,7 +114,7 @@ export function MealLogCard({ meal, profile, onEdit, onDelete, onFavorite, onUse
         ) : null}
       </div>
 
-      <MealMicronutrientSummary meal={meal} profile={profile} compact />
+      <MealMicronutrientSummary meal={meal} profile={profile} offsets={offsets} compact />
     </div>
   )
 }

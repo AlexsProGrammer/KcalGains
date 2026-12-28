@@ -6,7 +6,10 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { ProgressBar, ProgressRing } from '@/components/ui/progress'
 import { db } from '@/db'
-import { useDynamicTargets } from '@/hooks/useDynamicTargets'
+import { useCurrentWeight, useDaySummary } from '@/hooks/useDaySummary'
+import { CompleteProfileCard } from '@/components/targets/CompleteProfileCard'
+import { TargetCalculation } from '@/components/targets/TargetCalculation'
+import { TrainingCaloriesNotice } from '@/components/targets/TrainingCaloriesNotice'
 import { useNutritionTrend } from '@/hooks/useNutritionTrend'
 import { useProfile } from '@/hooks/useProfile'
 import { useSettings } from '@/hooks/useSettings'
@@ -25,10 +28,6 @@ function buildDateLabel(date: Date) {
   return new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', weekday: 'short' }).format(date)
 }
 
-function toNumber(value: number | undefined, fallback: number) {
-  return Number.isFinite(value) ? value! : fallback
-}
-
 export function TodayPage() {
   const { t } = useT()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -43,7 +42,10 @@ export function TodayPage() {
   }, [searchParams])
   const { settings } = useSettings()
   const { profile } = useProfile()
-  const { targets, source } = useDynamicTargets(selectedDate)
+  const summary = useDaySummary(selectedDate)
+  const ready = summary.status === 'ready' ? summary : null
+  const targets = ready?.target ?? { calories: '–', protein: '–', carbs: '–', fat: '–' }
+  const weightKg = useCurrentWeight()
   const { trend } = useNutritionTrend(7)
 
   const selected = useMemo(() => parseDateKey(selectedDate), [selectedDate])
@@ -64,9 +66,10 @@ export function TodayPage() {
     )
   }, [meals])
 
-  const caloriesRemaining = targets.calories - totals.calories
-  const calorieProgress = Math.min((totals.calories / Math.max(targets.calories, 1)) * 100, 100)
-  const streakValue = trend.filter((day) => day.caloriesConsumed >= day.targetCalories * 0.8).length
+  const caloriesRemaining = Math.round(ready?.remaining.calories ?? 0)
+  const calorieProgress = ready ? Math.min((totals.calories / Math.max(ready.target.calories, 1)) * 100, 100) : 0
+  const onTarget = (day: (typeof trend)[number]) => day.targetCalories !== undefined && day.caloriesConsumed >= day.targetCalories * 0.8
+  const streakValue = trend.filter(onTarget).length
 
   const groupedMeals = useMemo(() => {
     const byType = new Map<string, Meal[]>()
@@ -82,10 +85,10 @@ export function TodayPage() {
   }, [meals])
 
   const bmi = useMemo(() => {
-    if (!profile.weightKg || !profile.heightCm) return null
+    if (!weightKg || !profile.heightCm) return null
     const heightMeters = profile.heightCm / 100
-    return profile.weightKg / (heightMeters * heightMeters)
-  }, [profile.heightCm, profile.weightKg])
+    return weightKg / (heightMeters * heightMeters)
+  }, [profile.heightCm, weightKg])
 
   const goToDay = (offset: number) => {
     const nextKey = addDays(selectedDate, offset)
@@ -113,6 +116,22 @@ export function TodayPage() {
   }
 
   const renderHero = () => {
+    if (summary.status === 'no-profile') {
+      return (
+        <CompleteProfileCard>
+          <p className="num text-ink-hi">
+            {t.targets.eatenTitle}: {Math.round(summary.eaten.calories)} kcal · {t.today.protein} {Math.round(summary.eaten.protein)} g · {t.today.carbs} {Math.round(summary.eaten.carbs)} g · {t.common.fat} {Math.round(summary.eaten.fat)} g
+          </p>
+          <ul>
+            {!profile.heightCm ? <li>• {t.today.setupHeight}</li> : null}
+            {!weightKg ? <li>• {t.today.setupWeight}</li> : null}
+            {!profile.birthYear ? <li>• {t.today.setupBirthYear}</li> : null}
+            {!profile.sex ? <li>• {t.today.setupSex}</li> : null}
+          </ul>
+        </CompleteProfileCard>
+      )
+    }
+
     if (settings.todayHero === 'weight') {
       return (
         <Card className="p-0 overflow-hidden">
@@ -120,7 +139,7 @@ export function TodayPage() {
             <div>
               <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-accent-text">{t.today.heroWeight}</p>
               <div className="mt-3 flex items-end gap-3">
-                <span className="text-4xl font-semibold text-ink-hi num">{profile.weightKg ?? '--'}kg</span>
+                <span className="text-4xl font-semibold text-ink-hi num">{weightKg ?? '--'}kg</span>
                 <span className="text-sm text-ink-mid">BMI {bmi ? bmi.toFixed(1) : '--'}</span>
               </div>
               <ProgressBar className="mt-5" value={Math.min(100, ((bmi ?? 22) / 30) * 100)} color="accent" />
@@ -186,7 +205,7 @@ export function TodayPage() {
             </div>
             <div className="flex gap-2">
               {trend.slice(-7).map((day, index) => {
-                const active = day.caloriesConsumed >= day.targetCalories * 0.8
+                const active = onTarget(day)
                 return (
                   <div key={`${day.date}-${index}`} className="flex flex-1 flex-col items-center gap-2">
                     <div className={`h-12 w-full rounded-full ${active ? 'bg-accent-fill' : 'bg-surface-2'}`} />
@@ -212,7 +231,7 @@ export function TodayPage() {
                 <span className="text-sm text-ink-mid">/ {targets.calories}</span>
               </div>
               <p className={`mt-2 text-sm ${caloriesRemaining >= 0 ? 'text-accent-text' : 'text-warning'}`}>
-                {caloriesRemaining >= 0 ? t.today.caloriesRemaining.replace('{value}', String(caloriesRemaining)) : t.today.caloriesOver.replace('{value}', String(Math.abs(caloriesRemaining)))}
+                {!ready ? '' : caloriesRemaining >= 0 ? t.today.caloriesRemaining.replace('{value}', String(caloriesRemaining)) : t.today.caloriesOver.replace('{value}', String(Math.abs(caloriesRemaining)))}
               </p>
             </div>
           </div>
@@ -237,8 +256,6 @@ export function TodayPage() {
     )
   }
 
-  const profileComplete = Boolean(profile.heightCm && profile.weightKg && profile.birthYear && profile.sex)
-
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
@@ -257,6 +274,8 @@ export function TodayPage() {
           {buildDateLabel(selected)}
         </div>
       </div>
+
+      <TrainingCaloriesNotice />
 
       {renderHero()}
 
@@ -285,6 +304,7 @@ export function TodayPage() {
                         key={entry.id}
                         meal={entry}
                         profile={profile}
+                        offsets={ready?.training ?? undefined}
                         onDelete={handleDeleteMeal}
                       />
                     ))}
@@ -309,27 +329,30 @@ export function TodayPage() {
             </CardContent>
           </Card>
 
-          <Card>
-            <CardHeader icon={<Target />} title={t.today.targets} />
-            <CardContent className="space-y-3 text-sm">
-              <div className="flex items-center justify-between">
-                <span className="text-ink-mid">{t.common.source}</span>
-                <span className="text-ink-hi capitalize">{source}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-ink-mid">{t.today.calories}</span>
-                <span className="num text-ink-hi">{targets.calories}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-ink-mid">{t.today.protein}</span>
-                <span className="num text-ink-hi">{targets.protein}g</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-ink-mid">{t.today.carbs}</span>
-                <span className="num text-ink-hi">{targets.carbs}g</span>
-              </div>
-            </CardContent>
-          </Card>
+          {ready ? (
+            <Card>
+              <CardHeader icon={<Target />} title={t.today.targets} />
+              <CardContent className="space-y-3 text-sm">
+                <div className="flex items-center justify-between">
+                  <span className="text-ink-mid">{t.common.source}</span>
+                  <span className="text-ink-hi capitalize">{ready.source}</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-ink-mid">{t.today.calories}</span>
+                  <span className="num text-ink-hi">{ready.target.calories}</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-ink-mid">{t.today.protein}</span>
+                  <span className="num text-ink-hi">{ready.target.protein}g</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-ink-mid">{t.today.carbs}</span>
+                  <span className="num text-ink-hi">{ready.target.carbs}g</span>
+                </div>
+                <TargetCalculation summary={ready} />
+              </CardContent>
+            </Card>
+          ) : null}
         </div>
       </div>
 
@@ -337,23 +360,12 @@ export function TodayPage() {
         <Card>
           <CardHeader icon={<TrendingUp />} title={t.today.quickStats} />
           <CardContent className="space-y-3 text-sm">
-            <div className="flex items-center justify-between"><span className="text-ink-mid">{t.today.tdee}</span><span className="num text-ink-hi">{toNumber(profile.targetCalories, 2200)}</span></div>
-            <div className="flex items-center justify-between"><span className="text-ink-mid">{t.today.weight}</span><span className="num text-ink-hi">{profile.weightKg ?? '--'} kg</span></div>
+            <div className="flex items-center justify-between"><span className="text-ink-mid">{t.today.tdee}</span><span className="num text-ink-hi">{ready?.tdee ?? '–'}</span></div>
+            <div className="flex items-center justify-between"><span className="text-ink-mid">{t.today.weight}</span><span className="num text-ink-hi">{weightKg ?? '--'} kg</span></div>
             <div className="flex items-center justify-between"><span className="text-ink-mid">{t.today.streak}</span><span className="num text-ink-hi">{streakValue} {t.common.days}</span></div>
           </CardContent>
         </Card>
 
-        {profileComplete ? null : (
-          <Card className="md:col-span-2">
-            <CardHeader icon={<Target />} title={t.today.setupChecklist} />
-            <CardContent className="space-y-3 text-sm">
-              {!profile.heightCm ? <div>• {t.today.setupHeight}</div> : null}
-              {!profile.weightKg ? <div>• {t.today.setupWeight}</div> : null}
-              {!profile.birthYear ? <div>• {t.today.setupBirthYear}</div> : null}
-              {!profile.sex ? <div>• {t.today.setupSex}</div> : null}
-            </CardContent>
-          </Card>
-        )}
       </div>
     </div>
   )

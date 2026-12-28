@@ -11,20 +11,18 @@ export const FitnessGoalSchema = z.enum(['lose-fat', 'maintain', 'gain-muscle', 
 
 export const DietaryPatternSchema = z.enum(['standard', 'ketogenic', 'diabetic_friendly', 'low_fodmap'])
 
-export const SweatTypeSchema = z.enum(['low', 'normal', 'heavy_salty'])
-
 export const MicronutrientTargetSchema = z.object({
-  sodiumMg: z.number().nonnegative().default(2000),
-  potassiumMg: z.number().nonnegative().default(3500),
-  magnesiumMg: z.number().nonnegative().default(350),
-  calciumMg: z.number().nonnegative().default(1000),
-  zincMg: z.number().nonnegative().default(11),
-  ironMg: z.number().nonnegative().default(10),
-  seleniumMcg: z.number().nonnegative().default(55),
-  vitaminDMcg: z.number().nonnegative().default(20),
-  vitaminB6Mg: z.number().nonnegative().default(1.3),
-  vitaminB12Mcg: z.number().nonnegative().default(2.4),
-  vitaminCMg: z.number().nonnegative().default(90),
+  sodiumMg: z.number().nonnegative(),
+  potassiumMg: z.number().nonnegative(),
+  magnesiumMg: z.number().nonnegative(),
+  calciumMg: z.number().nonnegative(),
+  zincMg: z.number().nonnegative(),
+  ironMg: z.number().nonnegative(),
+  seleniumMcg: z.number().nonnegative(),
+  vitaminDMcg: z.number().nonnegative(),
+  vitaminB6Mg: z.number().nonnegative(),
+  vitaminB12Mcg: z.number().nonnegative(),
+  vitaminCMg: z.number().nonnegative(),
 }).partial().default({})
 
 export const ProfileSchema = z.object({
@@ -44,9 +42,11 @@ export const ProfileSchema = z.object({
   goal: FitnessGoalSchema.default('maintain'),
   allergens: z.array(AllergenTagSchema).default([]),
   dietaryPattern: DietaryPatternSchema.default('standard'),
-  sweatType: SweatTypeSchema.default('normal'),
   budgetPerDay: z.number().nonnegative().optional(),
+  /** Only the targets the user changed; the others follow sex. */
   micronutrientTargets: MicronutrientTargetSchema.optional(),
+  /** Set by "Use my measured TDEE". `trainingKcalPerDay` is the preset calories within that average. */
+  measuredTdee: z.object({ kcal: z.number().positive(), trainingKcalPerDay: z.number().nonnegative() }).optional(),
   /** Signed weekly body-weight change target; negative for fat loss. */
   goalRateKgPerWeek: z.number().min(-1.5).max(1.5).default(0),
   updatedAt: z.string().optional(),
@@ -58,6 +58,15 @@ export const ACTIVITY_MULTIPLIERS: Record<z.infer<typeof ActivityLevelSchema>, n
   moderate: 1.55,
   active: 1.725,
   athlete: 1.9,
+}
+
+/** Daily life without sport. `athlete` only exists with sport included and counts as `active` here. */
+export const DAILY_ACTIVITY_MULTIPLIERS: Record<z.infer<typeof ActivityLevelSchema>, number> = {
+  sedentary: 1.2,
+  light: 1.35,
+  moderate: 1.5,
+  active: 1.7,
+  athlete: 1.7,
 }
 
 export const GOAL_DEFAULT_RATES: Record<z.infer<typeof FitnessGoalSchema>, number> = {

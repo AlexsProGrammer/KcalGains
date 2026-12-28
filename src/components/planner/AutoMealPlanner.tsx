@@ -10,7 +10,8 @@ import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Field, SelectInput } from '@/components/ui/field'
 import { db } from '@/db'
 import { commitBalancedMealToLog } from '@/hooks/useMealLogger'
-import { useDynamicTargets } from '@/hooks/useDynamicTargets'
+import { CompleteProfileCard } from '@/components/targets/CompleteProfileCard'
+import { useDaySummary } from '@/hooks/useDaySummary'
 import { useProfile } from '@/hooks/useProfile'
 import { addFavoriteMeal } from '@/services/favoritesService'
 import { filterFoodsByProfile } from '@/services/foodFilterService'
@@ -33,7 +34,7 @@ export function AutoMealPlanner() {
   const navigate = useNavigate()
   const { profile } = useProfile()
   const allFoods = useLiveQuery(() => db.foods.toArray(), [], [])
-  const targets = useDynamicTargets()
+  const summary = useDaySummary()
   const [pantryFilter, setPantryFilter] = useState<PantryFilter>('all')
   const [mealType, setMealType] = useState<MealType>('lunch')
   const [plan, setPlan] = useState<PlannedMeal[]>(() => readPersistedPlannerPlan())
@@ -59,12 +60,8 @@ export function AutoMealPlanner() {
   }, [allFoods, plan, profile])
   const excludedMeals = allFoods.length > 0 ? plan.length - safePlan.length : 0
 
-  const dailyTargets = {
-    calories: targets.calories,
-    protein: targets.protein,
-    carbs: targets.carbs,
-    fat: targets.fat,
-  }
+  const dailyTargets = summary.status === 'ready' ? summary.target : { calories: 0, protein: 0, carbs: 0, fat: 0 }
+  const microTargets = resolveMicronutrientTargets(profile, summary.status === 'ready' ? summary.training ?? undefined : undefined)
   const budgetCap = profile?.budgetPerDay ?? 15
   const effectiveBudget = budgetEnabled ? budgetCap : undefined
 
@@ -161,6 +158,9 @@ export function AutoMealPlanner() {
     showToast(`Logged ${safePlan.length} meal${safePlan.length === 1 ? '' : 's'}.`)
   }
 
+  if (summary.status === 'loading') return null
+  if (summary.status === 'no-profile') return <CompleteProfileCard />
+
   return (
     <Card>
       <CardHeader icon={<ChefHat />} title={t.planner.title} />
@@ -169,7 +169,7 @@ export function AutoMealPlanner() {
           {t.planner.description
             .replace('{calories}', String(Math.round(dailyTargets.calories)))
             .replace('{protein}', String(Math.round(dailyTargets.protein)))
-            .replace('{source}', targets.source === 'goal' ? t.common.byGoal : t.common.byManual)}
+            .replace('{source}', summary.source === 'goal' ? t.common.byGoal : t.common.byManual)}
         </p>
 
         <div className="grid gap-3 sm:grid-cols-2">
@@ -292,8 +292,8 @@ export function AutoMealPlanner() {
                 </button>
                 {isExpanded ? (
                   <div className="mt-3 space-y-2">
-                    {MICRONUTRIENT_KEYS.filter((key) => (resolveMicronutrientTargets(profile)[key] ?? 0) > 0).map((key) => {
-                      const target = resolveMicronutrientTargets(profile)[key]
+                    {MICRONUTRIENT_KEYS.filter((key) => microTargets[key] > 0).map((key) => {
+                      const target = microTargets[key]
                       const value = micros[key] ?? 0
                       const percent = getMicronutrientProgress(value, target)
                       return (

@@ -2,11 +2,10 @@ import type { z } from 'zod'
 import { DailyLogSchema } from '@/schemas/dailyLog.schema'
 import { AllergenTagSchema, FoodSchema, MicronutrientSchema } from '@/schemas/food.schema'
 import { MealItemSchema, MealSchema } from '@/schemas/meal.schema'
-import { ProfileSchema, ActivityLevelSchema, BiologicalSexSchema, DietaryPatternSchema, FitnessGoalSchema, SweatTypeSchema } from '@/schemas/profile.schema'
-import { AppSettingsSchema, ViewModeSchema, AccentSchema, TodayHeroSchema, LocaleSchema, DensitySchema, ReduceMotionSchema, MicronutrientViewSchema } from '@/schemas/settings.schema'
+import { ProfileSchema, ActivityLevelSchema, BiologicalSexSchema, DietaryPatternSchema, FitnessGoalSchema } from '@/schemas/profile.schema'
+import { AppSettingsSchema, ViewModeSchema, AccentSchema, TodayHeroSchema, LocaleSchema, DensitySchema, ReduceMotionSchema, MicronutrientViewSchema, TrainingCaloriesSchema } from '@/schemas/settings.schema'
 import { ExerciseDefinitionSchema, ExerciseSetSchema, LoggedExerciseSchema, SetSchema, WorkoutLogSchema, WorkoutSchema } from '@/schemas/workout.schema'
 import { WeightEntrySchema } from '@/schemas/weightLog.schema'
-import { TdeeCalculationResultSchema } from '@/schemas/tdee.schema'
 import { PromptContextSchema } from '@/schemas/aiPrompt.schema'
 import { AiMealItemSchema, AiMealResponseSchema } from '@/schemas/aiResponse.schema'
 import { TrainingDayContextSchema } from '@/schemas/trainingContext.schema'
@@ -25,7 +24,6 @@ export type BiologicalSex = z.infer<typeof BiologicalSexSchema>
 export type ActivityLevel = z.infer<typeof ActivityLevelSchema>
 export type FitnessGoal = z.infer<typeof FitnessGoalSchema>
 export type DietaryPattern = z.infer<typeof DietaryPatternSchema>
-export type SweatType = z.infer<typeof SweatTypeSchema>
 export type AppSettings = z.infer<typeof AppSettingsSchema>
 export type ViewMode = z.infer<typeof ViewModeSchema>
 export type AccentName = z.infer<typeof AccentSchema>
@@ -42,7 +40,7 @@ export type ExerciseSet = z.infer<typeof ExerciseSetSchema>
 export type LoggedExercise = z.infer<typeof LoggedExerciseSchema>
 export type WorkoutLog = z.infer<typeof WorkoutLogSchema>
 export type WeightEntry = z.infer<typeof WeightEntrySchema>
-export type TdeeCalculationResult = z.infer<typeof TdeeCalculationResultSchema>
+export type TrainingCalories = z.infer<typeof TrainingCaloriesSchema>
 export type TrainingDayContext = z.infer<typeof TrainingDayContextSchema>
 export type TrainingPlan = z.infer<typeof TrainingPlanSchema>
 

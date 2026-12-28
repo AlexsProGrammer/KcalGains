@@ -20,6 +20,8 @@ import { useStoragePersistence } from '@/hooks/useStoragePersistence'
 import { useT } from '@/i18n'
 import { useDayContext } from '@/hooks/useDayContext'
 import { useToday } from '@/hooks/useToday'
+import { ensureDailySnapshots } from '@/services/daySummaryService'
+import { resolvePreset } from '@/services/sportsPeriodizationService'
 
 const ONBOARDING_STATE_KEY = 'kcalgains.onboardingState'
 
@@ -54,7 +56,7 @@ export function AppShell() {
   const todayTrainingContext = useDayContext(today)?.context
   const trainingModeLabel = useMemo(() => {
     const sportType = todayTrainingContext?.sportType ?? 'rest'
-    const preset = settings.trainingModes.find((mode) => mode.sportType === sportType)
+    const preset = resolvePreset(settings.trainingModes, todayTrainingContext)
     return preset?.label ?? (sportType === 'rest' ? 'Rest day' : sportType)
   }, [settings.trainingModes, todayTrainingContext])
 
@@ -87,6 +89,11 @@ export function AppShell() {
     !location.pathname.startsWith('/onboarding') &&
     !onboardingHandled &&
     (forceOnboarding || (!settings.onboardingDismissed && !settings.onboardingCompleted && persistedOnboardingState !== 'dismissed' && persistedOnboardingState !== 'completed'))
+
+  // At app start and after midnight, past days with meals get their target stored.
+  useEffect(() => {
+    void ensureDailySnapshots(today).catch((error: unknown) => console.error('Failed to store past targets.', error))
+  }, [today])
 
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior })

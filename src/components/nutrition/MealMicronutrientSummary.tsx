@@ -35,15 +35,16 @@ const unitMap: Record<MicronutrientKey, string> = {
 type MealMicronutrientSummaryProps = {
   meal: Meal
   profile?: Profile | null
+  offsets?: { sodiumMg: number; potassiumMg: number }
   compact?: boolean
 }
 
-export function MealMicronutrientSummary({ meal, profile, compact = false }: MealMicronutrientSummaryProps) {
+export function MealMicronutrientSummary({ meal, profile, offsets, compact = false }: MealMicronutrientSummaryProps) {
   const { settings } = useSettings()
   const { t } = useT()
   const [isOpen, setIsOpen] = useState(false)
   const totals = meal.totalMicros ?? createEmptyMicronutrientTotals()
-  const targets = resolveMicronutrientTargets(profile)
+  const targets = resolveMicronutrientTargets(profile, offsets)
 
   const items = MICRONUTRIENT_KEYS
     .filter((key) => targets[key] > 0)

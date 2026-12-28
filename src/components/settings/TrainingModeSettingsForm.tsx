@@ -13,7 +13,8 @@ import type { ExerciseDefinition } from '@/types'
 import { Dialog, DialogClose } from '@/components/ui/dialog'
 import { showToast } from '@/components/ui/toastStore'
 import { getSettings, updateSettings } from '@/db/settingsRepository'
-import { deleteWithUndo } from '@/services/deleteWithUndo'
+import { deleteWithUndo, UNDO_DURATION_MS } from '@/services/deleteWithUndo'
+import { presetCarbs } from '@/services/sportsPeriodizationService'
 
 type TrainingModeDraft = {
   id: string
@@ -167,12 +168,13 @@ function TrainingModeModal({
           <Field label={t.more.caloriesDelta}>
             <TextInput type="number" step="5" value={draft.caloriesDelta} onChange={(event) => setDraft((current) => ({ ...current, caloriesDelta: Number(event.target.value || 0) }))} />
           </Field>
-          <Field label={t.more.carbsDelta}>
-            <TextInput type="number" step="5" value={draft.carbsDelta} onChange={(event) => setDraft((current) => ({ ...current, carbsDelta: Number(event.target.value || 0) }))} />
-          </Field>
           <Field label={t.more.proteinDelta}>
             <TextInput type="number" step="5" value={draft.proteinDelta} onChange={(event) => setDraft((current) => ({ ...current, proteinDelta: Number(event.target.value || 0) }))} />
           </Field>
+          <Field label={t.more.fatDelta}>
+            <TextInput type="number" step="5" value={draft.fatDelta} onChange={(event) => setDraft((current) => ({ ...current, fatDelta: Number(event.target.value || 0) }))} />
+          </Field>
+          <p className="self-end pb-3 text-sm text-ink-mid">{t.targets.carbsFromRest.replace('{value}', String(presetCarbs(draft)))}</p>
           <Field label={t.more.hydration}>
             <TextInput type="number" step="50" value={draft.hydrationMl} onChange={(event) => setDraft((current) => ({ ...current, hydrationMl: Number(event.target.value || 0) }))} />
           </Field>
@@ -251,9 +253,9 @@ function ExerciseModal({
 
 export function TrainingModeSettingsForm() {
   const { t } = useT()
-  const { settings, setSetting } = useSettings()
+  const { settings } = useSettings()
+  const modes = settings.trainingModes
   const exerciseDefinitions = useLiveQuery(() => db.exerciseDefinitions.orderBy('name').toArray(), [], [])
-  const [modes, setModes] = useState(settings.trainingModes)
   const [modalOpen, setModalOpen] = useState(false)
   const [exerciseModalOpen, setExerciseModalOpen] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
@@ -269,14 +271,10 @@ export function TrainingModeSettingsForm() {
     return existing ? { id: existing.id, name: existing.name, category: existing.category, defaultRestSeconds: existing.defaultRestSeconds } : { ...emptyExercise, id: `custom-exercise-${Date.now()}` }
   }, [editingExerciseId, exerciseDefinitions])
 
-  useEffect(() => {
-    setModes(settings.trainingModes)
-  }, [settings.trainingModes])
-
-  function handleSaveToSettings() {
-    const parsed = modes.map((mode) => TrainingModePresetSchema.parse(mode))
-    void setSetting('trainingModes', parsed)
-    showToast(t.more.trainingSaved)
+  /** Every change to the presets is saved at once. */
+  async function saveModes(change: (current: typeof modes) => typeof modes) {
+    const current = (await getSettings()).trainingModes
+    await updateSettings({ trainingModes: change(current).map((mode) => TrainingModePresetSchema.parse(mode)) })
   }
 
   function openAddModal() {
@@ -294,22 +292,24 @@ export function TrainingModeSettingsForm() {
     setEditingId(null)
   }
 
-  function saveModal(mode: TrainingModeDraft) {
-    const parsed = TrainingModePresetSchema.parse({
+  async function saveModal(mode: TrainingModeDraft) {
+    const parsed = TrainingModePresetSchema.safeParse({
       ...mode,
+      carbsDelta: presetCarbs(mode),
       id: mode.id || `custom-${Date.now()}`,
       label: mode.label || 'Custom mode',
       sportType: mode.sportType || 'strength',
       description: mode.description || mode.notes || 'Custom training mode',
       notes: mode.notes || mode.description || '',
     })
+    if (!parsed.success) {
+      showToast(parsed.error.issues[0].message)
+      return
+    }
 
-    setModes((current) => {
-      if (editingId) {
-        return current.map((item) => item.id === editingId ? parsed : item)
-      }
-      return [...current, parsed]
-    })
+    await saveModes((current) => editingId
+      ? current.map((item) => (item.id === editingId ? parsed.data : item))
+      : [...current, parsed.data])
 
     closeModal()
     showToast(editingId ? t.more.presetUpdated : t.more.presetAdded)
@@ -319,24 +319,16 @@ export function TrainingModeSettingsForm() {
     const index = modes.findIndex((mode) => mode.id === id)
     if (index < 0) return
 
-    // Saved at once, so that the deletion does not wait for "Save all changes".
     void deleteWithUndo({
-      delete: () => {
-        const next = modes.filter((mode) => mode.id !== id)
-        setModes(next)
-        return updateSettings({ trainingModes: next.map((mode) => TrainingModePresetSchema.parse(mode)) })
-      },
-      put: async (mode) => {
-        const next = [...(await getSettings()).trainingModes]
-        next.splice(index, 0, mode)
-        await updateSettings({ trainingModes: next })
-      },
+      delete: () => saveModes((current) => current.filter((mode) => mode.id !== id)),
+      put: (mode) => saveModes((current) => [...current.slice(0, index), mode, ...current.slice(index)]),
     }, modes[index], modes[index].label)
   }
 
-  function restoreDefaults() {
-    setModes(DEFAULT_TRAINING_MODES)
-    showToast(t.more.defaultsRestored)
+  async function restoreDefaults() {
+    const previous = modes
+    await saveModes(() => TrainingModePresetSchema.array().parse(DEFAULT_TRAINING_MODES))
+    showToast(t.more.defaultsRestored, { duration: UNDO_DURATION_MS, onUndo: () => void saveModes(() => previous) })
   }
 
   async function saveExercise(exercise: ExerciseDraft) {
@@ -362,7 +354,10 @@ export function TrainingModeSettingsForm() {
         <CardHeader icon={<Dumbbell />} title={t.more.trainingTitle} />
         <CardContent className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="text-sm text-ink-mid">{t.more.trainingDesc}</div>
+            <div className="text-sm text-ink-mid">
+              {t.more.trainingDesc}
+              {settings.trainingCalories === 'included' ? <p className="mt-1 text-xs text-warning">{t.targets.trainingIncludedHint}</p> : null}
+            </div>
             <Button type="button" onClick={openAddModal}>
               <Plus className="mr-2 h-4 w-4" />{t.more.addPreset}
             </Button>
@@ -391,8 +386,9 @@ export function TrainingModeSettingsForm() {
                   <span>{t.more.rowDuration.replace('{value}', String(mode.durationMinutes))}</span>
                   <span>{t.more.rowPhase.replace('{value}', phaseLabel(t, mode.seasonPhase))}</span>
                   <span>{t.more.rowCalories.replace('{value}', String(mode.caloriesDelta))}</span>
-                  <span>{t.more.rowCarbs.replace('{value}', String(mode.carbsDelta))}</span>
+                  <span>{t.targets.carbsFromRest.replace('{value}', String(presetCarbs(mode)))}</span>
                   <span>{t.more.rowProtein.replace('{value}', String(mode.proteinDelta))}</span>
+                  <span>{t.more.rowFat.replace('{value}', String(mode.fatDelta))}</span>
                   <span>{t.more.rowHydration.replace('{value}', String(mode.hydrationMl))}</span>
                 </div>
               </div>
@@ -400,8 +396,7 @@ export function TrainingModeSettingsForm() {
           </div>
 
           <div className="flex flex-wrap gap-3">
-            <Button type="button" variant="secondary" onClick={restoreDefaults}>{t.more.resetDefaults}</Button>
-            <Button type="button" variant="secondary" onClick={() => void handleSaveToSettings()}>{t.more.saveAllChanges}</Button>
+            <Button type="button" variant="secondary" onClick={() => void restoreDefaults()}>{t.more.resetDefaults}</Button>
           </div>
         </CardContent>
       </Card>

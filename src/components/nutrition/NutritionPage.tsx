@@ -14,7 +14,7 @@ import { FoodManagement } from '@/components/food/FoodManagement'
 import { MealLogCard } from '@/components/nutrition/MealLogCard'
 import { MealQuickEditorModal } from '@/components/nutrition/MealQuickEditorModal'
 import { MicronutrientRadar } from '@/components/nutrition/MicronutrientRadar'
-import { useDynamicTargets } from '@/hooks/useDynamicTargets'
+import { useDaySummary } from '@/hooks/useDaySummary'
 import { useProfile } from '@/hooks/useProfile'
 import { useT } from '@/i18n'
 import { addFavoriteMeal, readFavoriteMeals, removeFavoriteMeal, writeFavoriteMeals } from '@/services/favoritesService'
@@ -109,7 +109,9 @@ export function NutritionPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const tab = searchParams.get('tab') ?? 'log'
   const today = useToday()
-  const { targets } = useDynamicTargets(today)
+  const summary = useDaySummary(today)
+  const ready = summary.status === 'ready' ? summary : null
+  const offsets = ready?.training ?? undefined
   const { profile } = useProfile()
   const [mealEditorOpen, setMealEditorOpen] = useState(false)
   const [selectedMeal, setSelectedMeal] = useState<Meal | null>(null)
@@ -188,7 +190,7 @@ export function NutritionPage() {
       </div>
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
-        <StatCard icon={<UtensilsCrossed />} label={t.common.calories} value={<>{formatMacro(totals.calories)}<span className="ml-1 text-[11px] text-ink-mid">/ {targets.calories}</span></>} />
+        <StatCard icon={<UtensilsCrossed />} label={t.common.calories} value={<>{formatMacro(totals.calories)}<span className="ml-1 text-[11px] text-ink-mid">/ {ready?.target.calories ?? '–'}</span></>} />
         {([[t.common.protein, totals.protein, ChartColumn], [t.common.carbs, totals.carbs, CalendarRange], [t.common.fat, totals.fat, Dumbbell]] as const).map(([label, total, Icon]) => (
           <StatCard key={label} icon={<Icon />} label={label} value={<>{formatMacro(total)}<span className="ml-1 text-[11px] text-ink-mid">g</span></>} />
         ))}
@@ -217,6 +219,7 @@ export function NutritionPage() {
                   key={meal.id}
                   meal={meal}
                   profile={profile}
+                  offsets={offsets}
                   onEdit={openEditMeal}
                   onDelete={handleDeleteMeal}
                   onFavorite={handleFavoriteMeal}
@@ -230,7 +233,7 @@ export function NutritionPage() {
 
       {activeTab === 'favorites' ? <FavoritesTab /> : null}
       {activeTab === 'barcode' ? <BarcodeNutritionTab /> : null}
-      {activeTab === 'micros' ? <MicronutrientRadar meals={meals} /> : null}
+      {activeTab === 'micros' ? <MicronutrientRadar meals={meals} offsets={offsets} /> : null}
       {activeTab === 'plan' ? <AutoMealPlanner /> : null}
       {activeTab === 'balance' ? <BalancerContainer /> : null}
       {activeTab === 'library' ? <FoodManagement /> : null}

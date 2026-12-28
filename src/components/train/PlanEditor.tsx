@@ -4,6 +4,7 @@ import { Field, SelectInput, TextInput } from '@/components/ui/field'
 import { weekdayLabel } from '@/components/train/planLabels'
 import { useSettings } from '@/hooks/useSettings'
 import { useT } from '@/i18n'
+import { findPreset } from '@/services/sportsPeriodizationService'
 import type { ExerciseDefinition, PlannedExercise, PlannedSet, TrainingPlan, TrainingPlanDay } from '@/types'
 import { getWeekStart } from '@/utils/dates'
 
@@ -67,10 +68,10 @@ export function PlanEditor({ plan, isEditing, errors, exercises, onChange }: Pro
         {plan.days.map((day, dayIndex) => (
           <div key={day.id} className="min-w-0 space-y-2 rounded-xl border border-line bg-surface-0 p-3">
             <div className="font-medium text-ink-hi">{weekdayLabel(t, day.dayKey)}</div>
-            <SelectInput value={day.trainingMode} disabled={!isEditing} aria-label={`${weekdayLabel(t, day.dayKey)}: ${t.common.type}`} onChange={(event) => updateDay(day.id, (current) => ({ ...current, trainingMode: event.target.value }))}>
+            <SelectInput value={findPreset(modes, day.trainingMode)?.id ?? day.trainingMode} disabled={!isEditing} aria-label={`${weekdayLabel(t, day.dayKey)}: ${t.common.type}`} onChange={(event) => updateDay(day.id, (current) => ({ ...current, trainingMode: event.target.value }))}>
               <option value="rest">{t.train.rest}</option>
-              {modes.map((mode) => <option key={mode.id} value={mode.sportType}>{mode.label}</option>)}
-              {day.trainingMode === 'rest' || modes.some((mode) => mode.sportType === day.trainingMode) ? null : <option value={day.trainingMode}>{day.trainingMode}</option>}
+              {modes.map((mode) => <option key={mode.id} value={mode.id}>{mode.label}</option>)}
+              {day.trainingMode === 'rest' || findPreset(modes, day.trainingMode) ? null : <option value={day.trainingMode}>{day.trainingMode}</option>}
             </SelectInput>
             {isEditing ? (
               <TextInput value={day.notes ?? ''} placeholder={t.train.sessionNotes} onChange={(event) => updateDay(day.id, (current) => ({ ...current, notes: event.target.value }))} />

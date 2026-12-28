@@ -10,3 +10,6 @@ export const WeightEntrySchema = z.object({
   note: z.string().optional(),
   updatedAt: z.string().optional(),
 })
+
+/** One entry per day, so the date makes the ID. */
+export const weightId = (date: string) => `weight-${date}`

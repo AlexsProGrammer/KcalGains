@@ -8,10 +8,10 @@ import { Field, SelectInput, TextInput } from '@/components/ui/field'
 import { getSettings, updateSettings } from '@/db/settingsRepository'
 import { useT } from '@/i18n'
 import { ALLERGEN_TAGS } from '@/schemas/food.schema'
-import { ActivityLevelSchema, DietaryPatternSchema, FitnessGoalSchema, GOAL_DEFAULT_RATES, SweatTypeSchema } from '@/schemas/profile.schema'
+import { ActivityLevelSchema, DietaryPatternSchema, FitnessGoalSchema, GOAL_DEFAULT_RATES } from '@/schemas/profile.schema'
 import { isValidBirthYear, isValidHeight, isValidWeight, loadWizardForm, saveOnboarding, type WizardForm } from '@/services/onboardingService'
 import { ACCENT_OPTIONS } from '@/theme/accents'
-import type { AccentName, ActivityLevel, AllergenTag, BiologicalSex, DietaryPattern, FitnessGoal, SweatType } from '@/types'
+import type { AccentName, ActivityLevel, AllergenTag, BiologicalSex, DietaryPattern, FitnessGoal } from '@/types'
 import { Dialog } from '@/components/ui/dialog'
 
 const ONBOARDING_STATE_KEY = 'kcalgains.onboardingState'
@@ -156,7 +156,9 @@ export function OnboardingPage({ modalMode = false }: { modalMode?: boolean }) {
       content: (
         <Field label={text.activityLevel}>
           <SelectInput value={form.activityLevel} onChange={(event) => update('activityLevel', event.target.value as ActivityLevel)}>
-            {ActivityLevelSchema.options.map((value) => <option key={value} value={value}>{text.activity[value]}</option>)}
+            {ActivityLevelSchema.options
+              .filter((value) => form.trainingCalories === 'included' || value !== 'athlete')
+              .map((value) => <option key={value} value={value}>{form.trainingCalories === 'included' ? text.activity[value] : t.targets.dailyActivity[value]}</option>)}
           </SelectInput>
         </Field>
       ),
@@ -193,18 +195,11 @@ export function OnboardingPage({ modalMode = false }: { modalMode?: boolean }) {
       isValid: () => true,
       content: (
         <div className="space-y-4">
-          <div className="grid gap-4 md:grid-cols-2">
-            <Field label={t.common.dietaryPattern}>
-              <SelectInput value={form.dietaryPattern} onChange={(event) => update('dietaryPattern', event.target.value as DietaryPattern)}>
-                {DietaryPatternSchema.options.filter((value) => value !== 'low_fodmap' || form.dietaryPattern === value).map((value) => <option key={value} value={value}>{text.diet[value]}</option>)}
-              </SelectInput>
-            </Field>
-            <Field label={t.common.sweatType}>
-              <SelectInput value={form.sweatType} onChange={(event) => update('sweatType', event.target.value as SweatType)}>
-                {SweatTypeSchema.options.map((value) => <option key={value} value={value}>{text.sweat[value]}</option>)}
-              </SelectInput>
-            </Field>
-          </div>
+          <Field label={t.common.dietaryPattern}>
+            <SelectInput value={form.dietaryPattern} onChange={(event) => update('dietaryPattern', event.target.value as DietaryPattern)}>
+              {DietaryPatternSchema.options.filter((value) => value !== 'low_fodmap' || form.dietaryPattern === value).map((value) => <option key={value} value={value}>{text.diet[value]}</option>)}
+            </SelectInput>
+          </Field>
 
           <div className="rounded-md border border-line bg-surface-0 p-3">
             <div className="mb-2 text-xs font-medium uppercase tracking-[0.08em] text-ink-low">{t.common.allergens}</div>

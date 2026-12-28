@@ -12,6 +12,7 @@ import { WeightHistoryList } from '@/components/history/WeightHistoryList'
 import { WorkoutHistoryList } from '@/components/history/WorkoutHistoryList'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { SegmentedControl } from '@/components/ui/segmented'
+import { useSettings } from '@/hooks/useSettings'
 import { useT } from '@/i18n'
 import type { ViewMode } from '@/types'
 
@@ -25,7 +26,10 @@ const ranges = [
 export function ProgressPage() {
   const { t } = useT()
   const [range, setRange] = useState<'7' | '30' | '90' | 'all'>('30')
-  const [viewMode, setViewMode] = useState<ViewMode>('graph')
+  const { settings } = useSettings()
+  // The setting is the start view; switching here only applies until the page is left.
+  const [pickedView, setViewMode] = useState<ViewMode | null>(null)
+  const viewMode = pickedView ?? settings.defaultView
 
   const chartDays = useMemo(() => {
     if (range === 'all') return 'all'

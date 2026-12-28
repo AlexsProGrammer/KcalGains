@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
-import { db } from '@/db'
+import { useDaySummary } from '@/hooks/useDaySummary'
 import { copyToClipboard } from '@/services/clipboardService'
-import { resolveDailyTargets } from '@/services/targetResolverService'
 import { generateBackupImportPrompt, generatePrompt, type PromptMode } from '@/services/promptSynthesizerService'
 import type { PromptContext } from '@/types'
 
@@ -22,38 +21,21 @@ export function useAiPromptGenerator(initialContext: Partial<PromptContext> = {}
   const [copyError, setCopyError] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
 
+  const summary = useDaySummary()
+  // A prompt cannot ask for a negative amount.
+  const remaining = summary.status === 'ready'
+    ? [summary.remaining.calories, summary.remaining.protein, summary.remaining.carbs, summary.remaining.fat].map((value) => Math.max(0, Math.round(value))).join()
+    : ''
+
   useEffect(() => {
-    let active = true
+    if (!remaining) return
+    const [calories, protein, carbs, fat] = remaining.split(',').map(Number)
+    setContext((current) => ({ ...current, remainingMacros: { calories, protein, carbs, fat } }))
+  }, [remaining])
 
-    Promise.all([
-      db.profile.toCollection().first(),
-      db.settings.get('app-settings'),
-    ]).then(([profile, settings]) => {
-      if (!active) return
-      if (settings?.moduleChaining === false || settings?.autoTargetsFromGoal === false) return
-
-      const resolved = resolveDailyTargets({
-        profile,
-        settings,
-        recentWeightKg: profile?.weightKg,
-      })
-
-      const nextContext: PromptContext = {
-        ...context,
-        remainingMacros: {
-          calories: resolved.calories,
-          protein: resolved.protein,
-          carbs: resolved.carbs,
-          fat: resolved.fat,
-        },
-      }
-
-      setContext(nextContext)
-      if (mode === 'meal') setPrompt(generatePrompt(nextContext))
-    })
-
-    return () => { active = false }
-  }, [])
+  useEffect(() => {
+    if (mode === 'meal') setPrompt(generatePrompt(context))
+  }, [context, mode])
 
   function setMode(next: PromptMode) {
     setModeState(next)
