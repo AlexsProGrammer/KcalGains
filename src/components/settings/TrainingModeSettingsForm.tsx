@@ -1,3 +1,4 @@
+import { getLabels, labelOf, presetText } from '@/i18n/labels'
 import { useEffect, useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Dumbbell, Pencil, Plus, Trash2 } from 'lucide-react'
@@ -66,51 +67,6 @@ const emptyExercise: ExerciseDraft = {
   defaultRestSeconds: 60,
 }
 
-function sportLabel(t: ReturnType<typeof useT>['t'], value: string): string {
-  const map: Record<string, string> = {
-    strength: t.more.sportStrength,
-    hypertrophy: t.more.sportHypertrophy,
-    cardio: t.more.sportCardio,
-    mma: t.more.sportMma,
-    combat_sport: t.more.sportCombat,
-    endurance: t.more.sportEndurance,
-    rest: t.more.sportRest,
-  }
-  return map[value] ?? value
-}
-
-function intensityLabel(t: ReturnType<typeof useT>['t'], value: string): string {
-  const map: Record<string, string> = {
-    low: t.more.intensityLow,
-    moderate: t.more.intensityModerate,
-    high: t.more.intensityHigh,
-  }
-  return map[value] ?? value
-}
-
-function phaseLabel(t: ReturnType<typeof useT>['t'], value: string): string {
-  const map: Record<string, string> = {
-    offseason: t.more.phaseOffseason,
-    competition_prep: t.more.phaseCompetitionPrep,
-    competition: t.more.phaseCompetition,
-    recovery: t.more.phaseRecovery,
-  }
-  return map[value] ?? value
-}
-
-function categoryLabel(t: ReturnType<typeof useT>['t'], value: string): string {
-  const map: Record<string, string> = {
-    chest: t.more.catChest,
-    back: t.more.catBack,
-    legs: t.more.catLegs,
-    shoulders: t.more.catShoulders,
-    arms: t.more.catArms,
-    core: t.more.catCore,
-    cardio: t.more.catCardio,
-  }
-  return map[value] ?? value
-}
-
 function TrainingModeModal({
   open,
   mode,
@@ -122,7 +78,7 @@ function TrainingModeModal({
   onClose: () => void
   onSave: (mode: TrainingModeDraft) => void
 }) {
-  const { t } = useT()
+  const { t, format } = useT()
   const [draft, setDraft] = useState<TrainingModeDraft>(mode)
 
   useEffect(() => {
@@ -146,12 +102,12 @@ function TrainingModeModal({
     >
         <div className="grid gap-3 md:grid-cols-2">
           <Field label={t.more.name}>
-            <TextInput value={draft.label} onChange={(event) => setDraft((current) => ({ ...current, label: event.target.value }))} placeholder="Cycling heavy" />
+            <TextInput value={draft.label} onChange={(event) => setDraft((current) => ({ ...current, label: event.target.value }))} placeholder={t.more.modeNamePlaceholder} />
           </Field>
           <Field label={t.more.type}>
             <SelectInput value={draft.sportType} onChange={(event) => setDraft((current) => ({ ...current, sportType: event.target.value }))}>
               {(['strength', 'hypertrophy', 'cardio', 'mma', 'combat_sport', 'endurance', 'rest'] as string[]).map((value) => (
-                <option key={value} value={value}>{sportLabel(t, value)}</option>
+                <option key={value} value={value}>{labelOf(getLabels(t).sportType, value)}</option>
               ))}
             </SelectInput>
           </Field>
@@ -174,7 +130,7 @@ function TrainingModeModal({
           <Field label={t.more.fatDelta}>
             <TextInput type="number" step="5" value={draft.fatDelta} onChange={(event) => setDraft((current) => ({ ...current, fatDelta: Number(event.target.value || 0) }))} />
           </Field>
-          <p className="self-end pb-3 text-sm text-ink-mid">{t.targets.carbsFromRest.replace('{value}', String(presetCarbs(draft)))}</p>
+          <p className="self-end pb-3 text-sm text-ink-mid">{t.targets.carbsFromRest.replace('{value}', format.energy(presetCarbs(draft)))}</p>
           <Field label={t.more.hydration}>
             <TextInput type="number" step="50" value={draft.hydrationMl} onChange={(event) => setDraft((current) => ({ ...current, hydrationMl: Number(event.target.value || 0) }))} />
           </Field>
@@ -187,7 +143,7 @@ function TrainingModeModal({
           <Field label={t.more.phase} className="md:col-span-2">
             <SelectInput value={draft.seasonPhase} onChange={(event) => setDraft((current) => ({ ...current, seasonPhase: event.target.value as TrainingModeDraft['seasonPhase'] }))}>
               {(['offseason', 'competition_prep', 'competition', 'recovery'] as string[]).map((value) => (
-                <option key={value} value={value}>{phaseLabel(t, value)}</option>
+                <option key={value} value={value}>{labelOf(getLabels(t).phase, value)}</option>
               ))}
             </SelectInput>
           </Field>
@@ -234,12 +190,12 @@ function ExerciseModal({
     >
         <div className="grid gap-3 md:grid-cols-2">
           <Field label={t.more.name} className="md:col-span-2">
-            <TextInput value={draft.name} onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))} placeholder="Bench press" />
+            <TextInput value={draft.name} onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))} placeholder={t.more.exerciseNamePlaceholder} />
           </Field>
           <Field label={t.more.category}>
             <SelectInput value={draft.category} onChange={(event) => setDraft((current) => ({ ...current, category: event.target.value as ExerciseDefinition['category'] }))}>
               {(['chest', 'back', 'legs', 'shoulders', 'arms', 'core', 'cardio'] as string[]).map((value) => (
-                <option key={value} value={value}>{categoryLabel(t, value)}</option>
+                <option key={value} value={value}>{labelOf(getLabels(t).category, value)}</option>
               ))}
             </SelectInput>
           </Field>
@@ -252,7 +208,7 @@ function ExerciseModal({
 }
 
 export function TrainingModeSettingsForm() {
-  const { t } = useT()
+  const { t, format } = useT()
   const { settings } = useSettings()
   const modes = settings.trainingModes
   const exerciseDefinitions = useLiveQuery(() => db.exerciseDefinitions.orderBy('name').toArray(), [], [])
@@ -263,8 +219,9 @@ export function TrainingModeSettingsForm() {
 
   const modalMode = useMemo<TrainingModeDraft>(() => {
     const existing = modes.find((mode) => mode.id === editingId)
-    return existing ? { ...existing } : { ...emptyMode, id: `custom-${Date.now()}` }
-  }, [editingId, modes])
+    if (!existing) return { ...emptyMode, id: `custom-${Date.now()}` }
+    return { ...existing, label: presetText(t, existing), description: presetText(t, existing, 'description'), notes: presetText(t, existing, 'notes') }
+  }, [editingId, modes, t.presets])
 
   const exerciseModalData = useMemo<ExerciseDraft>(() => {
     const existing = exerciseDefinitions.find((exercise) => exercise.id === editingExerciseId)
@@ -297,13 +254,13 @@ export function TrainingModeSettingsForm() {
       ...mode,
       carbsDelta: presetCarbs(mode),
       id: mode.id || `custom-${Date.now()}`,
-      label: mode.label || 'Custom mode',
+      label: mode.label || t.more.customMode,
       sportType: mode.sportType || 'strength',
-      description: mode.description || mode.notes || 'Custom training mode',
+      description: mode.description || mode.notes || t.more.customModeDescription,
       notes: mode.notes || mode.description || '',
     })
     if (!parsed.success) {
-      showToast(parsed.error.issues[0].message)
+      showToast(t.more.invalidPreset)
       return
     }
 
@@ -322,7 +279,7 @@ export function TrainingModeSettingsForm() {
     void deleteWithUndo({
       delete: () => saveModes((current) => current.filter((mode) => mode.id !== id)),
       put: (mode) => saveModes((current) => [...current.slice(0, index), mode, ...current.slice(index)]),
-    }, modes[index], modes[index].label)
+    }, modes[index], presetText(t, modes[index]))
   }
 
   async function restoreDefaults() {
@@ -334,7 +291,7 @@ export function TrainingModeSettingsForm() {
   async function saveExercise(exercise: ExerciseDraft) {
     const parsed = ExerciseDefinitionSchema.parse({
       id: exercise.id || crypto.randomUUID(),
-      name: exercise.name.trim() || 'Custom exercise',
+      name: exercise.name.trim() || t.more.customExercise,
       category: exercise.category,
       defaultRestSeconds: Number(exercise.defaultRestSeconds || 60),
     })
@@ -368,28 +325,28 @@ export function TrainingModeSettingsForm() {
               <div key={mode.id} className="rounded-xl border border-line bg-surface-0 p-3">
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <div className="font-medium text-ink-hi">{mode.label}</div>
-                    <div className="text-xs text-ink-mid">{mode.description || mode.notes || 'Custom training mode'}</div>
+                    <div className="font-medium text-ink-hi">{presetText(t, mode)}</div>
+                    <div className="text-xs text-ink-mid">{presetText(t, mode, 'description') || presetText(t, mode, 'notes') || t.more.customModeDescription}</div>
                   </div>
                   <div className="flex gap-2">
-                    <Button type="button" variant="ghost" size="sm" onClick={() => openEditModal(mode.id)} aria-label={t.more.editAria.replace('{name}', mode.label)}>
+                    <Button type="button" variant="ghost" size="sm" onClick={() => openEditModal(mode.id)} aria-label={t.more.editAria.replace('{name}', presetText(t, mode))}>
                       <Pencil className="h-4 w-4" />
                     </Button>
-                    <Button type="button" variant="ghost" size="sm" onClick={() => removeMode(mode.id)} aria-label={t.more.removeAria.replace('{name}', mode.label)}>
+                    <Button type="button" variant="ghost" size="sm" onClick={() => removeMode(mode.id)} aria-label={t.more.removeAria.replace('{name}', presetText(t, mode))}>
                       <Trash2 className="h-4 w-4" />
                     </Button>
                   </div>
                 </div>
                 <div className="mt-3 grid gap-2 text-xs text-ink-mid sm:grid-cols-2">
-                  <span>{t.more.rowType.replace('{value}', sportLabel(t, mode.sportType))}</span>
-                  <span>{t.more.rowIntensity.replace('{value}', intensityLabel(t, mode.intensity))}</span>
-                  <span>{t.more.rowDuration.replace('{value}', String(mode.durationMinutes))}</span>
-                  <span>{t.more.rowPhase.replace('{value}', phaseLabel(t, mode.seasonPhase))}</span>
-                  <span>{t.more.rowCalories.replace('{value}', String(mode.caloriesDelta))}</span>
-                  <span>{t.targets.carbsFromRest.replace('{value}', String(presetCarbs(mode)))}</span>
-                  <span>{t.more.rowProtein.replace('{value}', String(mode.proteinDelta))}</span>
-                  <span>{t.more.rowFat.replace('{value}', String(mode.fatDelta))}</span>
-                  <span>{t.more.rowHydration.replace('{value}', String(mode.hydrationMl))}</span>
+                  <span>{t.more.rowType.replace('{value}', labelOf(getLabels(t).sportType, mode.sportType))}</span>
+                  <span>{t.more.rowIntensity.replace('{value}', getLabels(t).intensity[mode.intensity])}</span>
+                  <span>{t.more.rowDuration.replace('{value}', format.energy(mode.durationMinutes))}</span>
+                  <span>{t.more.rowPhase.replace('{value}', getLabels(t).phase[mode.seasonPhase])}</span>
+                  <span>{t.more.rowCalories.replace('{value}', format.energy(mode.caloriesDelta))}</span>
+                  <span>{t.targets.carbsFromRest.replace('{value}', format.energy(presetCarbs(mode)))}</span>
+                  <span>{t.more.rowProtein.replace('{value}', format.macro(mode.proteinDelta))}</span>
+                  <span>{t.more.rowFat.replace('{value}', format.macro(mode.fatDelta))}</span>
+                  <span>{t.more.rowHydration.replace('{value}', format.energy(mode.hydrationMl))}</span>
                 </div>
               </div>
             ))}
@@ -419,7 +376,7 @@ export function TrainingModeSettingsForm() {
               <div key={exercise.id} className="flex items-center justify-between gap-3 rounded-lg border border-line bg-surface-1 p-3">
                 <div>
                   <div className="font-medium text-ink-hi">{exercise.name}</div>
-                  <div className="text-[11px] uppercase tracking-[0.12em] text-ink-mid">{categoryLabel(t, exercise.category)} · {t.more.restLabel.replace('{value}', String(exercise.defaultRestSeconds))}</div>
+                  <div className="text-[11px] uppercase tracking-[0.12em] text-ink-mid">{getLabels(t).category[exercise.category]} · {t.more.restLabel.replace('{value}', String(exercise.defaultRestSeconds))}</div>
                 </div>
                 <div className="flex gap-2">
                   <Button type="button" variant="ghost" size="sm" onClick={() => { setEditingExerciseId(exercise.id); setExerciseModalOpen(true) }} aria-label={t.more.editAria.replace('{name}', exercise.name)}>

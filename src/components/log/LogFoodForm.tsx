@@ -1,3 +1,4 @@
+import { DecimalTextInput } from '@/components/ui/decimal-input'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
 import { useSelectedDay } from '@/components/app-shell/SelectedDay'
@@ -16,7 +17,7 @@ type Props = { food: Food; mealType?: MealType; onLogged: () => void }
 
 /** Amount, meal and day of one food. */
 export function LogFoodForm({ food, mealType: preselected, onLogged }: Props) {
-  const { t, locale } = useT()
+  const { t, locale, format } = useT()
   const { dateKey } = useSelectedDay()
   const { profile } = useProfile()
   // `null` until the amount was touched: the default may arrive after the first render.
@@ -36,8 +37,8 @@ export function LogFoodForm({ food, mealType: preselected, onLogged }: Props) {
 
   const presets = [
     { grams: 100, label: t.log.hundred },
-    ...(serving && serving !== 100 ? [{ grams: serving, label: t.log.serving.replace('{grams}', String(serving)) }] : []),
-    ...(lastUsed ? [{ grams: lastUsed, label: t.log.lastUsed.replace('{grams}', String(lastUsed)) }] : []),
+    ...(serving && serving !== 100 ? [{ grams: serving, label: t.log.serving.replace('{grams}', format.macro(serving)) }] : []),
+    ...(lastUsed ? [{ grams: lastUsed, label: t.log.lastUsed.replace('{grams}', format.macro(lastUsed)) }] : []),
   ]
 
   async function save() {
@@ -67,7 +68,7 @@ export function LogFoodForm({ food, mealType: preselected, onLogged }: Props) {
       ) : null}
       <label className="block">
         <span className="mb-1 block text-xs font-medium text-ink-low">{t.log.amount}</span>
-        <TextInput type="number" inputMode="decimal" min={0} step="any" value={amount} aria-invalid={error?.field === 'amount'} onChange={(event) => setTyped(event.target.value)} />
+        <DecimalTextInput value={amount} aria-invalid={error?.field === 'amount'} onText={setTyped} />
         {fieldError('amount')}
       </label>
       <div className="flex flex-wrap gap-2">
@@ -91,9 +92,9 @@ export function LogFoodForm({ food, mealType: preselected, onLogged }: Props) {
         </label>
       </div>
       <div className="rounded-xl border border-line bg-surface-0 p-3 text-center" aria-live="polite">
-        <p className="num text-2xl font-semibold text-ink-hi">{Math.round(live.calories)} {t.common.kcal}</p>
+        <p className="num text-2xl font-semibold text-ink-hi">{format.energy(live.calories)} {t.common.kcal}</p>
         <p className="num mt-1 text-xs text-ink-mid">
-          {t.common.protein} {Math.round(live.protein)} g · {t.common.carbs} {Math.round(live.carbs)} g · {t.common.fat} {Math.round(live.fat)} g
+          {t.common.protein} {format.macro(live.protein)} g · {t.common.carbs} {format.macro(live.carbs)} g · {t.common.fat} {format.macro(live.fat)} g
         </p>
       </div>
       {error?.field === 'save' ? <Alert variant="error">{error.text}</Alert> : null}

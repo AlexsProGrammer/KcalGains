@@ -1,3 +1,5 @@
+import { getLabels } from '@/i18n/labels'
+import { DecimalTextInput } from '@/components/ui/decimal-input'
 import { Target } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -15,50 +17,18 @@ import { changedMicronutrientTargets, resolveMicronutrientTargets, type Micronut
 import type { ActivityLevel, BiologicalSex, AllergenTag, DietaryPattern, FitnessGoal, TrainingCalories } from '@/types'
 import { showToast } from '@/components/ui/toastStore'
 
-function goalLabel(t: ReturnType<typeof useT>['t'], value: FitnessGoal): string {
-  const map: Record<FitnessGoal, string> = {
-    'lose-fat': t.more.goalLoseFat,
-    maintain: t.more.goalMaintain,
-    'gain-muscle': t.more.goalGainMuscle,
-    recomp: t.more.goalRecomp,
-    athletic: t.more.goalAthletic,
-  }
-  return map[value]
-}
-
-function activityLabel(t: ReturnType<typeof useT>['t'], value: ActivityLevel): string {
-  const map: Record<ActivityLevel, string> = {
-    sedentary: t.more.actSedentary,
-    light: t.more.actLight,
-    moderate: t.more.actModerate,
-    active: t.more.actActive,
-    athlete: t.more.actAthlete,
-  }
-  return map[value]
-}
-
-function dietLabel(t: ReturnType<typeof useT>['t'], value: DietaryPattern): string {
-  const map: Record<DietaryPattern, string> = {
-    standard: t.more.dietStandard,
-    ketogenic: t.more.dietKetogenic,
-    diabetic_friendly: t.more.dietDiabetic,
-    low_fodmap: t.more.dietLowFodmap,
-  }
-  return map[value]
-}
-
 const MICRONUTRIENT_FIELDS = [
-  { key: 'sodiumMg', label: 'Sodium (mg)' },
-  { key: 'potassiumMg', label: 'Potassium (mg)' },
-  { key: 'magnesiumMg', label: 'Magnesium (mg)' },
-  { key: 'calciumMg', label: 'Calcium (mg)' },
-  { key: 'zincMg', label: 'Zinc (mg)' },
-  { key: 'ironMg', label: 'Iron (mg)' },
-  { key: 'seleniumMcg', label: 'Selenium (mcg)' },
-  { key: 'vitaminDMcg', label: 'Vitamin D (mcg)' },
-  { key: 'vitaminB6Mg', label: 'Vitamin B6 (mg)' },
-  { key: 'vitaminB12Mcg', label: 'Vitamin B12 (mcg)' },
-  { key: 'vitaminCMg', label: 'Vitamin C (mg)' },
+  { key: 'sodiumMg', unit: 'mg' },
+  { key: 'potassiumMg', unit: 'mg' },
+  { key: 'magnesiumMg', unit: 'mg' },
+  { key: 'calciumMg', unit: 'mg' },
+  { key: 'zincMg', unit: 'mg' },
+  { key: 'ironMg', unit: 'mg' },
+  { key: 'seleniumMcg', unit: 'µg' },
+  { key: 'vitaminDMcg', unit: 'µg' },
+  { key: 'vitaminB6Mg', unit: 'mg' },
+  { key: 'vitaminB12Mcg', unit: 'µg' },
+  { key: 'vitaminCMg', unit: 'mg' },
 ] as const
 
 function toNumberOrUndefined(value: string): number | undefined {
@@ -68,7 +38,8 @@ function toNumberOrUndefined(value: string): number | undefined {
 
 export function ProfileGoalForm() {
   const navigate = useNavigate()
-  const { t } = useT()
+  const { t, format } = useT()
+  const labels = getLabels(t)
   const { profile, isLoading, saveProfile } = useProfile()
   const { settings, setSetting } = useSettings()
   const automatic = usesAutomaticTargets(settings)
@@ -166,10 +137,10 @@ export function ProfileGoalForm() {
         <form className="space-y-4" onSubmit={(event) => void submit(event)}>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label={t.more.heightCm}>
-              <TextInput type="number" min="80" max="260" step="0.5" value={heightCm} onChange={(event) => setHeightCm(event.target.value)} placeholder="180" />
+              <DecimalTextInput value={heightCm} onText={setHeightCm} placeholder="180" />
             </Field>
             <Field label={t.more.weightKg} hint={t.more.weightUsedHint}>
-              <TextInput type="number" min="30" max="350" step="0.1" value={weightKg} onChange={(event) => setWeightKg(event.target.value)} placeholder="80.0" />
+              <DecimalTextInput value={weightKg} onText={setWeightKg} placeholder={format.bodyWeight(80)} />
             </Field>
             <Field label={t.more.birthYear}>
               <TextInput type="number" min="1900" max={new Date().getFullYear()} step="1" value={birthYear} onChange={(event) => setBirthYear(event.target.value)} placeholder="1995" />
@@ -184,7 +155,7 @@ export function ProfileGoalForm() {
             <Field label={trainingCalories === 'separate' ? t.targets.dailyActivityLabel : t.more.activityLevel}>
               <SelectInput value={trainingCalories === 'separate' && activityLevel === 'athlete' ? 'active' : activityLevel} onChange={(event) => setActivityLevel(event.target.value as ActivityLevel)}>
                 {levels.map((option) => (
-                  <option key={option} value={option}>{trainingCalories === 'separate' ? t.targets.dailyActivity[option] : activityLabel(t, option)}</option>
+                  <option key={option} value={option}>{trainingCalories === 'separate' ? t.targets.dailyActivity[option] : labels.activity[option]}</option>
                 ))}
               </SelectInput>
             </Field>
@@ -197,14 +168,14 @@ export function ProfileGoalForm() {
             <Field label={t.more.goal}>
               <SelectInput value={goal} onChange={(event) => selectGoal(event.target.value as FitnessGoal)}>
                 {(['lose-fat', 'maintain', 'gain-muscle', 'recomp', 'athletic'] as FitnessGoal[]).map((option) => (
-                  <option key={option} value={option}>{goalLabel(t, option)}</option>
+                  <option key={option} value={option}>{labels.goal[option]}</option>
                 ))}
               </SelectInput>
             </Field>
           </div>
 
           {automatic && profile.measuredTdee ? (
-            <p className="text-xs text-ink-mid">{t.targets.measuredInUse.replace('{kcal}', String(profile.measuredTdee.kcal))}</p>
+            <p className="text-xs text-ink-mid">{t.targets.measuredInUse.replace('{kcal}', format.energy(profile.measuredTdee.kcal))}</p>
           ) : null}
 
           {automatic ? null : (
@@ -213,11 +184,11 @@ export function ProfileGoalForm() {
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                 {([['calories', t.common.calories], ['protein', t.food.protein], ['carbs', t.food.carbs], ['fat', t.food.fat]] as const).map(([key, label]) => (
                   <Field key={key} label={label}>
-                    <TextInput type="number" min="0" step="1" value={manual[key]} onChange={(event) => setManual((current) => ({ ...current, [key]: event.target.value }))} />
+                    <DecimalTextInput value={manual[key]} onText={(text) => setManual((current) => ({ ...current, [key]: text }))} />
                   </Field>
                 ))}
               </div>
-              {macrosFit ? null : <p className="mt-2 text-xs text-warning">{t.targets.manualHint.replace('{calories}', String(macroCalories))}</p>}
+              {macrosFit ? null : <p className="mt-2 text-xs text-warning">{t.targets.manualHint.replace('{calories}', format.energy(macroCalories))}</p>}
             </div>
           )}
 
@@ -226,7 +197,7 @@ export function ProfileGoalForm() {
             <Field label={t.more.dietPattern}>
               <SelectInput value={dietaryPattern} onChange={(event) => setDietaryPattern(event.target.value as DietaryPattern)}>
                 {(['standard', 'ketogenic', 'diabetic_friendly', 'low_fodmap'] as DietaryPattern[]).filter((option) => option !== 'low_fodmap' || dietaryPattern === option).map((option) => (
-                  <option key={option} value={option}>{dietLabel(t, option)}</option>
+                  <option key={option} value={option}>{labels.diet[option]}</option>
                 ))}
               </SelectInput>
             </Field>
@@ -251,21 +222,18 @@ export function ProfileGoalForm() {
           </div>
 
           <Field label={t.more.dailyBudget} hint={t.more.dailyBudgetHint}>
-            <TextInput type="number" min="0" step="1" value={budgetPerDay} onChange={(event) => setBudgetPerDay(event.target.value)} placeholder="15" />
+            <DecimalTextInput value={budgetPerDay} onText={setBudgetPerDay} placeholder="15" />
           </Field>
 
           <div className="rounded-xl border border-line bg-surface-1 p-3">
             <div className="mb-3 text-xs font-semibold uppercase tracking-[0.12em] text-ink-low">{t.more.micronutrientTargets}</div>
             <div className="grid gap-3 sm:grid-cols-2">
               {MICRONUTRIENT_FIELDS.map((field) => (
-                <Field key={field.key} label={field.label}>
-                  <TextInput
-                    type="number"
-                    min="0"
-                    step="any"
+                <Field key={field.key} label={`${t.micro[field.key]} (${field.unit})`}>
+                  <DecimalTextInput
                     value={micronutrientTargets[field.key] ?? ''}
-                    placeholder={String(microDefaults[field.key])}
-                    onChange={(event) => setMicronutrientTargets((current) => ({ ...current, [field.key]: event.target.value }))}
+                    placeholder={format.input(microDefaults[field.key])}
+                    onText={(text) => setMicronutrientTargets((current) => ({ ...current, [field.key]: text }))}
                   />
                 </Field>
               ))}
@@ -273,7 +241,7 @@ export function ProfileGoalForm() {
             <Button type="button" variant="ghost" size="sm" className="mt-2" onClick={() => setMicronutrientTargets({})}>{t.targets.resetMicros}</Button>
           </div>
 
-          <Field label={t.more.targetRate.replace('{value}', `${Number(goalRate) > 0 ? '+' : ''}${Number(goalRate).toFixed(2)}`)} hint={t.more.targetRateHint}>
+          <Field label={t.more.targetRate.replace('{value}', format.signed(Number(goalRate)))} hint={t.more.targetRateHint}>
             <input
               type="range"
               min="-1.5"

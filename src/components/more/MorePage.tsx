@@ -193,7 +193,7 @@ export function MorePage() {
     <div className="min-w-0 space-y-4">
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-accent-text">More</p>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-accent-text">{t.nav.more}</p>
           <h2 className="mt-1 text-2xl font-semibold text-ink-hi">{t.more.subtitle}</h2>
         </div>
       </div>

@@ -1,3 +1,4 @@
+import { DecimalTextInput } from '@/components/ui/decimal-input'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -47,17 +48,17 @@ type FormValues = {
 type MicronutrientField = 'sodiumMg' | 'potassiumMg' | 'magnesiumMg' | 'calciumMg' | 'zincMg' | 'ironMg' | 'seleniumMcg' | 'vitaminDMcg' | 'vitaminB6Mg' | 'vitaminB12Mcg' | 'vitaminCMg'
 
 const micronutrientFields: Array<[MicronutrientField, string]> = [
-  ['sodiumMg', 'Sodium (mg)'],
-  ['potassiumMg', 'Potassium (mg)'],
-  ['magnesiumMg', 'Magnesium (mg)'],
-  ['calciumMg', 'Calcium (mg)'],
-  ['zincMg', 'Zinc (mg)'],
-  ['ironMg', 'Iron (mg)'],
-  ['seleniumMcg', 'Selenium (µg)'],
-  ['vitaminDMcg', 'Vitamin D (µg)'],
-  ['vitaminB6Mg', 'Vitamin B6 (mg)'],
-  ['vitaminB12Mcg', 'Vitamin B12 (µg)'],
-  ['vitaminCMg', 'Vitamin C (mg)'],
+  ['sodiumMg', 'mg'],
+  ['potassiumMg', 'mg'],
+  ['magnesiumMg', 'mg'],
+  ['calciumMg', 'mg'],
+  ['zincMg', 'mg'],
+  ['ironMg', 'mg'],
+  ['seleniumMcg', 'µg'],
+  ['vitaminDMcg', 'µg'],
+  ['vitaminB6Mg', 'mg'],
+  ['vitaminB12Mcg', 'µg'],
+  ['vitaminCMg', 'mg'],
 ]
 
 function valuesFromFood(food?: Food): FormValues {
@@ -94,7 +95,7 @@ function valuesFromFood(food?: Food): FormValues {
 }
 
 export function CustomFoodForm({ initialFood, onSaved, onCancel, onDirtyChange, stickyActions }: CustomFoodFormProps) {
-  const { t } = useT()
+  const { t, format } = useT()
   const [values, setValues] = useState(() => valuesFromFood(initialFood))
   const [initialValues] = useState(() => JSON.stringify(values))
   useEffect(() => onDirtyChange?.(JSON.stringify(values) !== initialValues), [values])
@@ -215,7 +216,11 @@ export function CustomFoodForm({ initialFood, onSaved, onCancel, onDirtyChange, 
         {fields.map(([field, label, type]) => (
           <label key={field} className={field === 'name' || field === 'brand' ? 'sm:col-span-2' : ''}>
             <span className="mb-1 block text-xs font-medium text-slate-400">{label}</span>
-            <input required={field === 'name'} aria-invalid={Boolean(fieldErrors[field])} type={type} min={type === 'number' ? '0' : undefined} step="any" value={String(values[field])} onChange={(event) => updateField(field, event.target.value)} className="min-h-9 w-full rounded-md border border-slate-700 bg-slate-950 px-3 text-sm text-slate-100 outline-none focus:border-emerald-400" />
+            {type === 'number' ? (
+              <DecimalTextInput required={field === 'name'} aria-invalid={Boolean(fieldErrors[field])} value={String(values[field])} onText={(text) => updateField(field, text)} />
+            ) : (
+              <input required={field === 'name'} aria-invalid={Boolean(fieldErrors[field])} value={String(values[field])} onChange={(event) => updateField(field, event.target.value)} className="min-h-9 w-full rounded-md border border-slate-700 bg-slate-950 px-3 text-sm text-slate-100 outline-none focus:border-emerald-400" />
+            )}
             {fieldErrors[field] ? <span role="alert" className="mt-1 block text-xs text-rose-300">{fieldErrors[field]}</span> : null}
           </label>
         ))}
@@ -229,7 +234,11 @@ export function CustomFoodForm({ initialFood, onSaved, onCancel, onDirtyChange, 
           {metadataFields.map(([field, label, type]) => (
             <label key={field} className={field === 'notes' ? 'sm:col-span-2' : ''}>
               <span className="mb-1 block text-xs font-medium text-slate-400">{label}</span>
-              <input type={type} min={type === 'number' ? '0' : undefined} step="any" value={String(values[field])} onChange={(event) => updateField(field, event.target.value)} className="min-h-9 w-full rounded-md border border-slate-700 bg-slate-950 px-3 text-sm text-slate-100 outline-none focus:border-emerald-400" />
+              {type === 'number' ? (
+              <DecimalTextInput value={String(values[field])} onText={(text) => updateField(field, text)} />
+            ) : (
+              <input value={String(values[field])} onChange={(event) => updateField(field, event.target.value)} className="min-h-9 w-full rounded-md border border-slate-700 bg-slate-950 px-3 text-sm text-slate-100 outline-none focus:border-emerald-400" />
+            )}
             </label>
           ))}
         </div>
@@ -255,16 +264,16 @@ export function CustomFoodForm({ initialFood, onSaved, onCancel, onDirtyChange, 
         </button>
         {isAdvancedOpen ? (
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
-            {micronutrientFields.map(([field, label]) => (
+            {micronutrientFields.map(([field, unit]) => (
               <label key={field}>
-                <span className="mb-1 block text-xs font-medium text-slate-400">{label}</span>
-                <input type="number" min="0" step="any" value={values[field]} onChange={(event) => updateField(field, event.target.value)} className="min-h-9 w-full rounded-md border border-slate-700 bg-slate-950 px-3 text-sm text-slate-100 outline-none focus:border-emerald-400" />
+                <span className="mb-1 block text-xs font-medium text-slate-400">{t.micro[field]} ({unit})</span>
+                <DecimalTextInput value={values[field]} onText={(text) => updateField(field, text)} />
               </label>
             ))}
           </div>
         ) : null}
       </div>
-      {caloriesMismatch ? <p className="text-xs text-amber-300">{t.food.macroHint.replace('{calories}', macroCalories.toFixed(0))}</p> : null}
+      {caloriesMismatch ? <p className="text-xs text-amber-300">{t.food.macroHint.replace('{calories}', format.energy(macroCalories))}</p> : null}
       {error ? <Alert variant="error">{error}</Alert> : null}
       <div className={stickyActions ? 'sticky -bottom-4 -mx-4 -mb-4 flex gap-2 border-t border-line bg-surface-1 px-4 py-3 sm:-mx-5 sm:px-5' : 'flex gap-2'}>
         <Button type="submit">{initialFood ? t.food.saveChanges : t.food.addToLocalLibrary}</Button>

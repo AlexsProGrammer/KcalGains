@@ -103,7 +103,7 @@ export function PlansPage() {
   }
 
   async function repair(entry: BrokenPlan) {
-    await writePlan(repairPlan(entry.record))
+    await writePlan(repairPlan(entry.record, { title: t.train.untitledPlan, exercise: t.train.exercise }))
     showToast(t.train.repaired)
   }
 

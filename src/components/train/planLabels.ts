@@ -1,4 +1,5 @@
 import type { useT } from '@/i18n'
+import { presetText } from '@/i18n/labels'
 import { findPreset } from '@/services/sportsPeriodizationService'
 import type { AppSettings, TrainingPlanDay } from '@/types'
 
@@ -8,5 +9,6 @@ export const weekdayLabel = (t: T, key: TrainingPlanDay['dayKey']) => t.train.we
 
 export function modeLabel(t: T, modes: AppSettings['trainingModes'], mode: string): string {
   if (mode === 'rest') return t.train.rest
-  return findPreset(modes, mode)?.label ?? mode
+  const preset = findPreset(modes, mode)
+  return preset ? presetText(t, preset) : mode
 }

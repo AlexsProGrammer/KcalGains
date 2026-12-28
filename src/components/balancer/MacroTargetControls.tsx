@@ -1,3 +1,4 @@
+import { DecimalInput } from '@/components/ui/decimal-input'
 import type { MacroTarget } from '@/types/balancer.types'
 import type { TargetField } from '@/services/balancerValidation'
 import { Button } from '@/components/ui/button'
@@ -6,8 +7,6 @@ import { useT } from '@/i18n'
 type Props = { targets: MacroTarget; errors: TargetField[]; onChange: (updates: Partial<MacroTarget>) => void }
 const fields = ['calories', 'protein', 'carbs', 'fat'] as const
 const inputStyles = 'min-h-[44px] w-full rounded-md border border-slate-700 bg-slate-950 px-3 text-sm text-slate-100 outline-none focus:border-emerald-400 aria-[invalid=true]:border-danger'
-const shown = (value: number) => (Number.isNaN(value) ? '' : value)
-const read = (value: string) => (value === '' ? Number.NaN : Number(value))
 
 export function MacroTargetControls({ targets, errors, onChange }: Props) {
   const { t } = useT()
@@ -20,7 +19,7 @@ export function MacroTargetControls({ targets, errors, onChange }: Props) {
         {fields.map((field) => (
           <label key={field}>
             <span className="mb-1 block text-xs font-medium text-slate-400">{t.common[field]}</span>
-            <input type="number" min="0" step="any" value={shown(targets[field])} aria-invalid={errors.includes(field)} onChange={(event) => onChange({ [field]: read(event.target.value) })} className={inputStyles} />
+            <DecimalInput value={targets[field]} aria-invalid={errors.includes(field)} onValue={(value) => onChange({ [field]: value })} className={inputStyles} />
             {error(field)}
           </label>
         ))}
@@ -41,7 +40,7 @@ export function MacroTargetControls({ targets, errors, onChange }: Props) {
         {budgetEnabled ? (
           <label className="max-w-[180px] flex-1">
             <span className="mb-1 block text-xs font-medium text-slate-400">{t.balancer.mealBudget}</span>
-            <input type="number" min="0" step="0.5" value={shown(targets.maxBudget!)} aria-invalid={errors.includes('maxBudget')} onChange={(event) => onChange({ maxBudget: read(event.target.value) })} className={inputStyles} />
+            <DecimalInput value={targets.maxBudget} aria-invalid={errors.includes('maxBudget')} onValue={(maxBudget) => onChange({ maxBudget })} className={inputStyles} />
             {error('maxBudget')}
           </label>
         ) : null}

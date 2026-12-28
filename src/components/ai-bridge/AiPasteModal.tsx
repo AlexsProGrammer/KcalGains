@@ -16,21 +16,21 @@ import { MEAL_TYPES, mealTypeForTime, type MealType } from '@/services/mealServi
 type Props = { open: boolean; onClose: () => void }
 
 export function AiPasteModal({ open, onClose }: Props) {
-  const { t } = useT()
+  const { t, format } = useT()
   const navigate = useNavigate()
   const ingestion = useAiIngestion()
   const selectedDay = useSelectedDay()
   const [mealType, setMealType] = useState<MealType>(() => mealTypeForTime())
   const [pickedDate, setPickedDate] = useState<string | null>(null)
   const date = pickedDate ?? selectedDay.dateKey
-  const [clipboardError, setClipboardError] = useState<string | null>(null)
+  const [clipboardError, setClipboardError] = useState<'clipboardDenied' | 'clipboardUnsupported' | null>(null)
 
   async function paste() {
     try {
       setClipboardError(null)
       await ingestion.validate(await readFromClipboard())
     } catch (error) {
-      setClipboardError(error instanceof Error ? error.message : t.more.aiBridgeTitle)
+      setClipboardError(error instanceof Error && error.message === 'clipboardUnsupported' ? 'clipboardUnsupported' : 'clipboardDenied')
     }
   }
 
@@ -67,7 +67,7 @@ export function AiPasteModal({ open, onClose }: Props) {
         </Button>
         <span className="self-center text-xs text-ink-low">{t.more.pasteManual}</span>
       </div>
-      {clipboardError ? <Alert className="mt-3" variant="warning">{clipboardError}</Alert> : null}
+      {clipboardError ? <Alert className="mt-3" variant="warning">{t.ai.errors[clipboardError]}</Alert> : null}
       <textarea
         value={ingestion.rawText}
         onChange={(event) => void ingestion.validate(event.target.value)}
@@ -81,7 +81,7 @@ export function AiPasteModal({ open, onClose }: Props) {
         <div className="mt-4 space-y-3">
           {ingestion.mismatch ? (
             <Alert variant="warning">
-              {t.log.aiTotalsMismatch.replace('{stated}', String(ingestion.mismatch.stated)).replace('{sum}', String(ingestion.mismatch.sum))}
+              {t.log.aiTotalsMismatch.replace('{stated}', format.energy(ingestion.mismatch.stated)).replace('{sum}', format.energy(ingestion.mismatch.sum))}
             </Alert>
           ) : null}
           <IngestionPreviewTable items={ingestion.items} links={ingestion.linkedFoods} amounts={ingestion.amounts} onChangeAmount={ingestion.updateAmount} />

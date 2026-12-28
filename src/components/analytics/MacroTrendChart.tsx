@@ -9,7 +9,8 @@ type MacroTrendChartProps = {
 }
 
 export function MacroTrendChart({ days = 30 }: MacroTrendChartProps) {
-  const { t } = useT()
+  const { t, format } = useT()
+  const shortDate = (date: string) => format.date(date, { day: 'numeric', month: 'numeric' })
   const effectiveDays = days === 'all' ? 365 : days
   const { trend } = useNutritionTrend(effectiveDays)
   const title = days === 'all' ? t.progress.macroTrendAll : t.progress.macroTrend.replace('{days}', String(days))
@@ -34,9 +35,9 @@ export function MacroTrendChart({ days = 30 }: MacroTrendChartProps) {
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={trend} margin={{ top: 5, right: 30, left: 0, bottom: 5 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke={GRID_COLOR} />
-                <XAxis dataKey="date" tick={{ fontSize: 10 }} stroke={AXIS_COLOR} />
-                <YAxis tick={{ fontSize: 10 }} stroke={AXIS_COLOR} />
-                <Tooltip contentStyle={TOOLTIP_STYLE} />
+                <XAxis dataKey="date" tick={{ fontSize: 10 }} stroke={AXIS_COLOR} tickFormatter={shortDate} />
+                <YAxis tick={{ fontSize: 10 }} stroke={AXIS_COLOR} tickFormatter={format.energy} />
+                <Tooltip contentStyle={TOOLTIP_STYLE} labelFormatter={shortDate} formatter={(value: number) => format.macro(value)} />
                 <Legend />
                 <Line type="monotone" dataKey="caloriesConsumed" stroke="rgb(var(--accent-400))" strokeWidth={2} name={t.progress.calories} dot={false} />
                 <Line type="monotone" dataKey="targetCalories" stroke="rgb(var(--accent-400))" strokeWidth={1} strokeDasharray="5 5" name={t.progress.targetKcal} dot={false} />
@@ -48,9 +49,9 @@ export function MacroTrendChart({ days = 30 }: MacroTrendChartProps) {
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={trend} margin={{ top: 5, right: 30, left: 0, bottom: 5 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke={GRID_COLOR} />
-                <XAxis dataKey="date" tick={{ fontSize: 10 }} stroke={AXIS_COLOR} />
-                <YAxis tick={{ fontSize: 10 }} stroke={AXIS_COLOR} />
-                <Tooltip contentStyle={TOOLTIP_STYLE} />
+                <XAxis dataKey="date" tick={{ fontSize: 10 }} stroke={AXIS_COLOR} tickFormatter={shortDate} />
+                <YAxis tick={{ fontSize: 10 }} stroke={AXIS_COLOR} tickFormatter={format.energy} />
+                <Tooltip contentStyle={TOOLTIP_STYLE} labelFormatter={shortDate} formatter={(value: number) => format.macro(value)} />
                 <Legend />
                 <Bar dataKey="proteinConsumed" stackId="a" fill={MACRO_COLORS.protein} name={t.progress.proteinGrams} />
                 <Bar dataKey="carbsConsumed" stackId="a" fill={MACRO_COLORS.carbs} name={t.progress.carbsGrams} />

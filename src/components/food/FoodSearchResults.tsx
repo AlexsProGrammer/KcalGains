@@ -1,3 +1,4 @@
+import { useT } from '@/i18n'
 import type { Food } from '@/types'
 import { FoodItemCard } from '@/components/food/FoodItemCard'
 
@@ -10,9 +11,10 @@ type FoodSearchResultsProps = {
   onLog?: (food: Food) => void
 }
 
-export function FoodSearchResults({ foods, emptyMessage = 'No foods found.', onSelect, onCache, onDelete, onLog }: FoodSearchResultsProps) {
+export function FoodSearchResults({ foods, emptyMessage, onSelect, onCache, onDelete, onLog }: FoodSearchResultsProps) {
+  const { t } = useT()
   if (foods.length === 0) {
-    return <p className="px-4 py-4 text-sm text-slate-600">{emptyMessage}</p>
+    return <p className="px-4 py-4 text-sm text-slate-600">{emptyMessage ?? t.food.noneFound}</p>
   }
 
   return (

@@ -15,6 +15,6 @@ it('shows a food with a 50 g serving like the log counts it', () => {
   render(<FoodDetailModal food={bar} onClose={() => undefined} onSaved={() => undefined} />)
 
   expect(calculateFoodMacros(bar, 100).calories).toBe(380)
-  expect(screen.getByText(/^380\.0/)).toBeTruthy()
+  expect(screen.getByText('380 kcal')).toBeTruthy()
   expect(classifyFood(bar).caloriesPer100g).toBe(380)
 })

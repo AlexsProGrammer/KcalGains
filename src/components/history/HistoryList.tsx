@@ -33,7 +33,7 @@ type HistoryListProps<T extends { id: string }> = {
 }
 
 export function HistoryList<T extends { id: string }>({ title, entries, days, dateOf, describe, onOpen, onDelete, onAdd, addLabel, emptyText }: HistoryListProps<T>) {
-  const { t, locale } = useT()
+  const { t, format } = useT()
   const today = useToday()
   // Another range starts from the top again.
   const [page, setPage] = useState({ days, limit: PAGE_SIZE })
@@ -67,7 +67,7 @@ export function HistoryList<T extends { id: string }>({ title, entries, days, da
         {months.map(({ month, entries: rows }) => (
           <section key={month} className="space-y-2">
             <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-ink-low">
-              {parseDateKey(`${month}-01`).toLocaleDateString(locale, { month: 'long', year: 'numeric' })}
+              {format.date(`${month}-01`, { month: 'long', year: 'numeric' })}
             </h3>
             <ul className="space-y-2">
               {rows.map((entry) => {

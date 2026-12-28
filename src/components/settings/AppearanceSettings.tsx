@@ -1,3 +1,4 @@
+import { getLabels } from '@/i18n/labels'
 import { Palette } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { updateSettings } from '@/db/settingsRepository'
@@ -8,17 +9,6 @@ import { useSettings } from '@/hooks/useSettings'
 import { useT } from '@/i18n'
 import { ACCENT_OPTIONS } from '@/theme/accents'
 import type { AccentName, Density, Locale, MicronutrientView, ReduceMotion, TodayHero } from '@/types'
-
-const ACCENT_LABELS: Record<AccentName, keyof ReturnType<typeof useT>['t']['more']> = {
-  emerald: 'accentEmerald',
-  lime: 'accentLime',
-  teal: 'accentTeal',
-  cyan: 'accentCyan',
-  violet: 'accentViolet',
-  amber: 'accentAmber',
-  rose: 'accentRose',
-  blue: 'accentBlue',
-}
 
 export function AppearanceSettings() {
   const { t } = useT()
@@ -62,7 +52,7 @@ export function AppearanceSettings() {
                   onClick={() => updateDraft('accent', option.value as AccentName)}
                 >
                   <span className="h-4 w-4 rounded-full border border-white/20" style={{ backgroundColor: option.swatch }} />
-                  <span className="text-[11px]">{t.more[ACCENT_LABELS[option.value as AccentName]]}</span>
+                  <span className="text-[11px]">{getLabels(t).accent[option.value]}</span>
                 </Button>
               )
             })}

@@ -1,3 +1,4 @@
+import { DecimalTextInput } from '@/components/ui/decimal-input'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { TextInput } from '@/components/ui/field'
@@ -52,14 +53,11 @@ export function QuickEntryForm({ onAdd, submitLabel }: { onAdd: (item: MealItem)
       {(['name', ...ITEM_MACROS] as const).map((key) => (
         <label key={key} className={key === 'name' || key === 'calories' ? 'sm:col-span-2' : undefined}>
           <span className="mb-1 block text-xs font-medium text-ink-low">{labels[key]}</span>
-          <TextInput
-            type={key === 'name' ? 'text' : 'number'}
-            inputMode={key === 'name' ? 'text' : 'decimal'}
-            min={key === 'name' ? undefined : 0}
-            value={values[key]}
-            aria-invalid={Boolean(errors[key])}
-            onChange={(event) => setValues((current) => ({ ...current, [key]: event.target.value }))}
-          />
+          {key === 'name' ? (
+            <TextInput value={values[key]} aria-invalid={Boolean(errors[key])} onChange={(event) => setValues((current) => ({ ...current, [key]: event.target.value }))} />
+          ) : (
+            <DecimalTextInput value={values[key]} aria-invalid={Boolean(errors[key])} onText={(text) => setValues((current) => ({ ...current, [key]: text }))} />
+          )}
           {errors[key] ? <span role="alert" className="mt-1 block text-xs text-danger">{errors[key]}</span> : null}
         </label>
       ))}

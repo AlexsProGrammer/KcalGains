@@ -15,7 +15,7 @@ import type { Food } from '@/types'
 import { showToast } from '@/components/ui/toastStore'
 
 export function BarcodeNutritionTab() {
-  const { t } = useT()
+  const { t, locale, format } = useT()
   const { logFood } = useLogActions()
   const [barcodeInput, setBarcodeInput] = useState('')
   const [resolvedFood, setResolvedFood] = useState<Food | null>(null)
@@ -68,10 +68,10 @@ export function BarcodeNutritionTab() {
   }
 
   const macroCards = resolvedFood ? [
-    ['Calories', `${resolvedFood.calories} kcal`],
-    ['Protein', `${resolvedFood.protein} g`],
-    ['Carbs', `${resolvedFood.carbs} g`],
-    ['Fat', `${resolvedFood.fat} g`],
+    [t.common.calories, `${format.energy(resolvedFood.calories)} kcal`],
+    [t.common.protein, `${format.macro(resolvedFood.protein)} g`],
+    [t.common.carbs, `${format.macro(resolvedFood.carbs)} g`],
+    [t.common.fat, `${format.macro(resolvedFood.fat)} g`],
   ] : []
 
   return (
@@ -126,8 +126,8 @@ export function BarcodeNutritionTab() {
                 <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                   {MICRONUTRIENT_KEYS.map((key) => (
                     <div key={key} className="rounded-md border border-line bg-surface-0 p-2">
-                      <p className="text-[10px] uppercase tracking-[0.12em] text-ink-low">{key.replace(/(Mg|Mcg)$/, '').replace(/([A-Z])/g, ' $1').replace(/^./, (char) => char.toUpperCase())}</p>
-                      <p className="mt-1 text-sm font-medium text-ink-hi">{formatMicronutrient(resolvedFood.micros?.[key], key)}</p>
+                      <p className="text-[10px] uppercase tracking-[0.12em] text-ink-low">{t.micro[key]}</p>
+                      <p className="mt-1 text-sm font-medium text-ink-hi">{formatMicronutrient(resolvedFood.micros?.[key], key, locale)}</p>
                     </div>
                   ))}
                 </div>
@@ -153,7 +153,7 @@ export function BarcodeNutritionTab() {
             onSaved={(food) => {
               setResolvedFood(food)
               setIsEditing(false)
-              showToast(`${food.name} was updated.`)
+              showToast(t.food.updated.replace('{name}', food.name))
             }}
             onCancel={() => setIsEditing(false)}
           />

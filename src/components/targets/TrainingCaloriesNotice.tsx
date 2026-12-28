@@ -1,3 +1,4 @@
+import { presetText } from '@/i18n/labels'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
@@ -14,7 +15,7 @@ const DAILY_LEVELS = ['sedentary', 'light', 'moderate', 'active'] as const
 
 /** Explains the change to existing users and offers the other way of counting. */
 export function TrainingCaloriesNotice() {
-  const { t, formatNumber } = useT()
+  const { t, format } = useT()
   const data = useDayData()
   const [picked, setPicked] = useState<ActivityLevel | null>(null)
 
@@ -46,11 +47,11 @@ export function TrainingCaloriesNotice() {
         </Field>
         {complete && preset ? (
           <p className="num text-ink-hi">
-            {t.targets.noticeNow.replace('{kcal}', formatNumber(now))}{' '}
+            {t.targets.noticeNow.replace('{kcal}', format.energy(now))}{' '}
             {t.targets.noticeSeparate
-              .replace('{rest}', formatNumber(rest))
-              .replace('{training}', formatNumber(rest + preset.caloriesDelta))
-              .replace('{label}', preset.label)}
+              .replace('{rest}', format.energy(rest))
+              .replace('{training}', format.energy(rest + preset.caloriesDelta))
+              .replace('{label}', presetText(t, preset))}
           </p>
         ) : null}
         <div className="flex flex-wrap gap-2">

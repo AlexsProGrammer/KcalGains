@@ -51,7 +51,7 @@ export function PromptGeneratorModal({ open, onClose }: Props) {
               <textarea
                 value={generator.sourceText}
                 onChange={(event) => generator.setSourceText(event.target.value)}
-                placeholder={'Monday breakfast: 80g oats, 250ml milk, 1 banana\nLunch: 150g chicken, 200g rice...'}
+                placeholder={t.ai.trackedExample}
                 className="min-h-32 w-full rounded-md border border-slate-700 bg-slate-950 p-3 text-xs text-slate-100 outline-none focus:border-emerald-400"
               />
             </Field>

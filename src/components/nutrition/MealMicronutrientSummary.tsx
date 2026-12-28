@@ -4,20 +4,6 @@ import { useT } from '@/i18n'
 import { createEmptyMicronutrientTotals, getMicronutrientProgress, MICRONUTRIENT_KEYS, resolveMicronutrientTargets, type MicronutrientKey } from '@/services/micronutrientTargetService'
 import type { Meal, Profile } from '@/types'
 
-const labelMap: Record<MicronutrientKey, string> = {
-  sodiumMg: 'Sodium',
-  potassiumMg: 'Potassium',
-  magnesiumMg: 'Magnesium',
-  calciumMg: 'Calcium',
-  zincMg: 'Zinc',
-  ironMg: 'Iron',
-  seleniumMcg: 'Selenium',
-  vitaminDMcg: 'Vitamin D',
-  vitaminB6Mg: 'Vitamin B6',
-  vitaminB12Mcg: 'Vitamin B12',
-  vitaminCMg: 'Vitamin C',
-}
-
 const unitMap: Record<MicronutrientKey, string> = {
   sodiumMg: 'mg',
   potassiumMg: 'mg',
@@ -41,7 +27,7 @@ type MealMicronutrientSummaryProps = {
 
 export function MealMicronutrientSummary({ meal, profile, offsets, compact = false }: MealMicronutrientSummaryProps) {
   const { settings } = useSettings()
-  const { t } = useT()
+  const { t, format } = useT()
   const [isOpen, setIsOpen] = useState(false)
   const totals = meal.totalMicros ?? createEmptyMicronutrientTotals()
   const targets = resolveMicronutrientTargets(profile, offsets)
@@ -50,7 +36,7 @@ export function MealMicronutrientSummary({ meal, profile, offsets, compact = fal
     .filter((key) => targets[key] > 0)
     .map((key) => ({
       key,
-      label: labelMap[key],
+      label: t.micro[key],
       unit: unitMap[key],
       value: totals[key] ?? 0,
       target: targets[key],
@@ -85,7 +71,7 @@ export function MealMicronutrientSummary({ meal, profile, offsets, compact = fal
               <div key={item.key} className="space-y-1">
                 <div className="flex items-center justify-between gap-2 text-[10px] text-ink-mid">
                   <span>{item.label}</span>
-                  <span className="num">{item.value.toFixed(0)}/{item.target.toFixed(0)} {item.unit}</span>
+                  <span className="num">{format.macro(item.value)}/{format.macro(item.target)} {item.unit}</span>
                 </div>
                 <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-2">
                   <div className="h-full rounded-full bg-gradient-to-r from-emerald-400 via-sky-400 to-cyan-300" style={{ width: `${Math.min(100, item.percent)}%` }} />
@@ -118,7 +104,7 @@ export function MealMicronutrientSummary({ meal, profile, offsets, compact = fal
             <div key={item.key} className="space-y-1">
               <div className="flex items-center justify-between gap-2 text-[10px] text-ink-mid">
                 <span>{item.label}</span>
-                <span className="num">{item.value.toFixed(0)}/{item.target.toFixed(0)} {item.unit}</span>
+                <span className="num">{format.macro(item.value)}/{format.macro(item.target)} {item.unit}</span>
               </div>
               <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-2">
                 <div className="h-full rounded-full bg-gradient-to-r from-emerald-400 via-sky-400 to-cyan-300" style={{ width: `${Math.min(100, item.percent)}%` }} />

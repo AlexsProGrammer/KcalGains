@@ -18,7 +18,7 @@ function createdDay(food: Food): string {
 }
 
 export function FoodHistoryList({ days }: { days: HistoryRange }) {
-  const { t, locale, formatNumber } = useT()
+  const { t, locale, format } = useT()
   // isCustom is a boolean, which IndexedDB cannot use as a key, so filter in memory.
   const foods = useLiveQuery(async () => (await db.foods.toArray()).filter((food) => food.isCustom), [], [])
   const [editing, setEditing] = useState<Food | null | undefined>(undefined)
@@ -32,7 +32,7 @@ export function FoodHistoryList({ days }: { days: HistoryRange }) {
         dateOf={createdDay}
         describe={(food) => ({
           name: foodName(food, locale),
-          detail: `${formatNumber(Math.round(food.calories))} ${t.common.kcal} ${t.food.per100g}`,
+          detail: `${format.energy(food.calories)} ${t.common.kcal} ${t.food.per100g}`,
         })}
         onOpen={setEditing}
         onDelete={(food) => void deleteWithUndo(db.foods, food, foodName(food, locale))}

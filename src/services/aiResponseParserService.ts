@@ -1,15 +1,19 @@
 import { AiMealResponseSchema } from '@/schemas/aiResponse.schema'
 import { FoodSchema } from '@/schemas/food.schema'
 import { db } from '@/db'
-import { de } from '@/i18n/de'
-import { en } from '@/i18n/en'
 import { itemMicros, logItems, round, type Logged, type MealType } from '@/services/mealService'
-import type { AiMealItem, AiMealResponse, Food, Locale, MealItem } from '@/types'
+import type { AiMealItem, AiMealResponse, Food, MealItem } from '@/types'
 import type { FitnessTrackerDB } from '@/db/schema'
 
 export type ParsedAiResponse =
   | { success: true; data: AiMealResponse }
-  | { success: false; errors: string[] }
+  | { success: false; errors: AiResponseIssue[] }
+
+/** What is wrong with an answer. The component words it. */
+export type AiResponseIssue =
+  | { code: 'noJson' | 'incompleteJson' | 'unreadable' | 'noDay' | 'saveFailed' }
+  | { code: 'invalidField'; field: string }
+  | { code: 'zeroGrams'; name: string }
 
 export type LinkedAiFood = {
   item: AiMealItem
@@ -20,7 +24,7 @@ export type LinkedAiFood = {
 export function extractJsonFromText(rawText: string): string {
   const withoutFences = rawText.replace(/```(?:json)?/gi, '').replace(/```/g, '')
   const start = withoutFences.indexOf('{')
-  if (start < 0) throw new Error('No JSON object found in the AI response.')
+  if (start < 0) throw new Error('noJson')
 
   let depth = 0
   let inString = false
@@ -38,22 +42,22 @@ export function extractJsonFromText(rawText: string): string {
     }
   }
 
-  throw new Error('The AI response contains an incomplete JSON object.')
+  throw new Error('incompleteJson')
 }
 
-export function parseAndValidateAiResponse(rawText: string, locale: Locale = 'en'): ParsedAiResponse {
+export function parseAndValidateAiResponse(rawText: string): ParsedAiResponse {
   try {
     const parsed = JSON.parse(extractJsonFromText(rawText))
     const validation = AiMealResponseSchema.safeParse(parsed)
-    if (!validation.success) return { success: false, errors: validation.error.issues.map((issue) => `${issue.path.join('.') || 'response'}: ${issue.message}`) }
+    if (!validation.success) return { success: false, errors: validation.error.issues.map((issue) => ({ code: 'invalidField' as const, field: issue.path.join('.') || 'response' })) }
     const empty = validation.data.items.filter((item) => !(item.grams > 0))
     if (empty.length > 0) {
-      const template = (locale === 'de' ? de : en).log.aiZeroGrams
-      return { success: false, errors: empty.map((item) => template.replace('{name}', item.name)) }
+      return { success: false, errors: empty.map((item) => ({ code: 'zeroGrams' as const, name: item.name })) }
     }
     return { success: true, data: validation.data }
   } catch (error) {
-    return { success: false, errors: [error instanceof Error ? error.message : 'The AI response could not be parsed.'] }
+    const code = error instanceof Error && (error.message === 'noJson' || error.message === 'incompleteJson') ? error.message : 'unreadable'
+    return { success: false, errors: [{ code }] }
   }
 }
 

@@ -13,7 +13,7 @@ export function useAiPromptGenerator() {
   const [mode, setModeState] = useState<PromptMode>('meal')
   const [sourceText, setSourceText] = useState('')
   const [isCopying, setIsCopying] = useState(false)
-  const [copyError, setCopyError] = useState<string | null>(null)
+  const [copyError, setCopyError] = useState<'copyFailed' | null>(null)
   const [copied, setCopied] = useState(false)
 
   const data = useDayData()
@@ -33,7 +33,7 @@ export function useAiPromptGenerator() {
     setCopied(false)
     const success = await copyToClipboard(prompt)
     if (success) setCopied(true)
-    else setCopyError('The prompt could not be copied. Select and copy it manually.')
+    else setCopyError('copyFailed')
     setIsCopying(false)
     return success
   }

@@ -6,10 +6,9 @@ import { db } from '@/db'
 import { useT } from '@/i18n'
 import { deleteWithUndo } from '@/services/deleteWithUndo'
 import type { Meal } from '@/types'
-import { parseDateKey } from '@/utils/dates'
 
 export function MealHistoryList({ days }: { days: HistoryRange }) {
-  const { t, locale, formatNumber } = useT()
+  const { t, format, plural } = useT()
   const meals = useLiveQuery(() => db.meals.toArray(), [], [])
   // `null` is a new meal, `undefined` closes the editor.
   const [editing, setEditing] = useState<Meal | null | undefined>(undefined)
@@ -22,8 +21,8 @@ export function MealHistoryList({ days }: { days: HistoryRange }) {
         days={days}
         dateOf={(meal) => meal.date}
         describe={(meal) => ({
-          name: `${t.common.mealTypes[meal.mealType]} · ${parseDateKey(meal.date).toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'short' })}`,
-          detail: `${formatNumber(Math.round(meal.totalCalories))} ${t.common.kcal} · ${meal.items.length === 1 ? t.log.oneItem : t.log.manyItems.replace('{count}', String(meal.items.length))}`,
+          name: `${t.common.mealTypes[meal.mealType]} · ${format.date(meal.date, { weekday: 'short', day: 'numeric', month: 'short' })}`,
+          detail: `${format.energy(meal.totalCalories)} ${t.common.kcal} · ${plural(meal.items.length, t.log.items)}`,
         })}
         onOpen={setEditing}
         onDelete={(meal) => void deleteWithUndo(db.meals, meal, t.common.mealTypes[meal.mealType])}

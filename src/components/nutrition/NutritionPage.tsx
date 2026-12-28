@@ -29,7 +29,7 @@ import { sumMeals } from '@/services/daySummaryService'
 import { deleteWithUndo } from '@/services/deleteWithUndo'
 
 function FavoritesTab() {
-  const { t, locale } = useT()
+  const { t, locale, format } = useT()
   const navigate = useNavigate()
   const { dateKey } = useSelectedDay()
   const [favorites, setFavorites] = useState(() => readFavoriteMeals())
@@ -82,7 +82,7 @@ function FavoritesTab() {
             <div className="flex items-start justify-between gap-3">
               <div>
                 <div className="text-sm font-medium text-ink-hi">{favorite.label}</div>
-                <div className="mt-1 text-[11px] text-ink-mid">{t.common.mealTypes[favorite.mealType]} • {Math.round(favorite.totalCalories)} kcal</div>
+                <div className="mt-1 text-[11px] text-ink-mid">{t.common.mealTypes[favorite.mealType]} • {format.energy(favorite.totalCalories)} kcal</div>
               </div>
               <button type="button" className="text-xs text-ink-mid hover:text-danger" onClick={() => void remove(favorite)}>{t.nutrition.remove}</button>
             </div>
@@ -100,7 +100,7 @@ function FavoritesTab() {
 }
 
 export function NutritionPage() {
-  const { t } = useT()
+  const { t, format } = useT()
   const [searchParams, setSearchParams] = useSearchParams()
   const tab = searchParams.get('tab') ?? 'log'
   const { dateKey, isToday } = useSelectedDay()
@@ -127,9 +127,7 @@ export function NutritionPage() {
     { value: 'library', label: t.nutrition.library },
   ]
 
-  const formatMacro = (value: number) => Number(value).toFixed(2)
-
-  const activeTab = tabs.some((entry) => entry.value === tab) ? tab : 'log'
+    const activeTab = tabs.some((entry) => entry.value === tab) ? tab : 'log'
 
   const handleTabChange = (nextValue: string) => {
     setSearchParams({ tab: nextValue }, { replace: true })
@@ -171,9 +169,9 @@ export function NutritionPage() {
       <DaySwitcher />
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
-        <StatCard icon={<UtensilsCrossed />} label={t.common.calories} value={<>{formatMacro(totals.calories)}<span className="ml-1 text-[11px] text-ink-mid">/ {ready?.target.calories ?? '–'}</span></>} />
+        <StatCard icon={<UtensilsCrossed />} label={t.common.calories} value={<>{format.energy(totals.calories)}<span className="ml-1 text-[11px] text-ink-mid">/ {ready ? format.energy(ready.target.calories) : '–'}</span></>} />
         {([[t.common.protein, totals.protein, ChartColumn], [t.common.carbs, totals.carbs, CalendarRange], [t.common.fat, totals.fat, Dumbbell]] as const).map(([label, total, Icon]) => (
-          <StatCard key={label} icon={<Icon />} label={label} value={<>{formatMacro(total)}<span className="ml-1 text-[11px] text-ink-mid">g</span></>} />
+          <StatCard key={label} icon={<Icon />} label={label} value={<>{format.macro(total)}<span className="ml-1 text-[11px] text-ink-mid">g</span></>} />
         ))}
       </div>
 

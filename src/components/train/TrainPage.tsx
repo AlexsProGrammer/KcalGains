@@ -10,11 +10,10 @@ import { useToday } from '@/hooks/useToday'
 import { db } from '@/db'
 import { useT } from '@/i18n'
 import { countedExercises, totalsOf, weekSummary, type StoredWorkout } from '@/services/volumeCalculatorService'
-import { parseDateKey } from '@/utils/dates'
 import { deleteWithUndo } from '@/services/deleteWithUndo'
 
 export function TrainPage() {
-  const { t, locale, formatNumber } = useT()
+  const { t, format, plural } = useT()
   const today = useToday()
   const [editing, setEditing] = useState<StoredWorkout | null>(null)
   const workouts = useLiveQuery(async () => (await db.workouts.toArray()) as unknown as StoredWorkout[], [], [])
@@ -50,16 +49,16 @@ export function TrainPage() {
                   <div className="flex items-center justify-between gap-3">
                     <div>
                       <p className="text-sm font-medium text-ink-hi">{title}</p>
-                      <p className="text-[11px] text-ink-mid">{parseDateKey(workout.date).toLocaleDateString(locale, { month: 'short', day: 'numeric' })}</p>
+                      <p className="text-[11px] text-ink-mid">{format.date(workout.date, { month: 'short', day: 'numeric' })}</p>
                     </div>
-                    <span className="num rounded-full bg-accent/10 px-2 py-1 text-xs text-accent-text">{totals.sets} {t.train.sets}</span>
+                    <span className="num rounded-full bg-accent/10 px-2 py-1 text-xs text-accent-text">{plural(totals.sets, t.stats.sets)}</span>
                   </div>
 
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-[11px] text-ink-mid">
                     <div className="flex flex-wrap gap-3">
                       <span>{t.train[workout.type ?? 'strength']}</span>
-                      <span className="num">{formatNumber(totals.volume)} {t.common.kg}</span>
-                      {workout.durationMinutes ? <span className="num">{workout.durationMinutes} {t.common.minutes}</span> : null}
+                      <span className="num">{format.liftWeight(totals.volume)} {t.common.kg}</span>
+                      {workout.durationMinutes ? <span className="num">{format.energy(workout.durationMinutes)} {t.common.minutes}</span> : null}
                     </div>
                     <div className="flex gap-2">
                       <Button type="button" variant="secondary" size="sm" onClick={() => setEditing(workout)}>{t.train.edit}</Button>
@@ -77,7 +76,7 @@ export function TrainPage() {
         <h3 className="text-sm font-medium text-ink-hi">{t.train.thisWeek}</h3>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3">
           <StatCard icon={<Dumbbell />} label={t.train.sessions} value={week.sessions} />
-          <StatCard icon={<Flame />} label={t.stats.volumeKg} value={formatNumber(week.volume)} />
+          <StatCard icon={<Flame />} label={t.stats.volumeKg} value={format.liftWeight(week.volume)} />
           <StatCard icon={<Clock3 />} label={t.train.sets} value={week.sets} />
         </div>
       </section>

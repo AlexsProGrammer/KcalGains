@@ -6,7 +6,7 @@ type Props = { exercise: LoggedExercise; history: StoredWorkout[]; workoutId: st
 
 /** "Last time", the estimated 1RM of the ticked sets, and whether it is a record. */
 export function ExerciseStats({ exercise, history, workoutId, date }: Props) {
-  const { t, formatNumber } = useT()
+  const { t, format } = useT()
   const context = { workoutId, date, exerciseId: exercise.exerciseId }
   const last = lastPerformance(history, context)
   const estimate = bestOneRepMax(countedExercises({ id: workoutId, date, exercises: [exercise] })[0].sets)
@@ -21,10 +21,10 @@ export function ExerciseStats({ exercise, history, workoutId, date }: Props) {
           {t.stats.lastTime.replace('{sets}', groupSets(last).map((group) => t.stats.setGroup
             .replace('{count}', String(group.count))
             .replace('{reps}', String(group.reps))
-            .replace('{weight}', formatNumber(group.weightKg))).join(', '))}
+            .replace('{weight}', format.liftWeight(group.weightKg))).join(', '))}
         </span>
       ) : null}
-      {estimate !== undefined ? <span>{t.stats.oneRepMax.replace('{weight}', formatNumber(estimate, { maximumFractionDigits: 1 }))}</span> : null}
+      {estimate !== undefined ? <span>{t.stats.oneRepMax.replace('{weight}', format.macro(estimate))}</span> : null}
       {estimate !== undefined && best !== undefined && estimate > best ? (
         <span className="rounded-full bg-accent/10 px-2 py-0.5 text-accent-text">{t.stats.newRecord}</span>
       ) : null}

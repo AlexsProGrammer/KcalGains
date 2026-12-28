@@ -27,7 +27,7 @@ export function BackupManager() {
   const [sourceText, setSourceText] = useState('')
   const [responseText, setResponseText] = useState('')
   const [copied, setCopied] = useState(false)
-  const [pasteError, setPasteError] = useState<string | null>(null)
+  const [pasteError, setPasteError] = useState<'noJson' | 'incompleteJson' | null>(null)
   const { cancelImport, error, exportBackup, importPreview, isLoading, loadBackup, preview, successMessage, summary } = useBackup()
   const labels = useBackupLabels()
 
@@ -51,7 +51,8 @@ export function BackupManager() {
     try {
       json = extractJsonFromText(responseText)
     } catch (extractError) {
-      setPasteError(extractError instanceof Error ? extractError.message : 'No JSON found in the response.')
+      const code = extractError instanceof Error && extractError.message === 'incompleteJson' ? 'incompleteJson' : 'noJson'
+      setPasteError(code)
       return
     }
 
@@ -147,7 +148,7 @@ export function BackupManager() {
                 setSourceText(event.target.value)
                 setCopied(false)
               }}
-              placeholder={'2026-08-20 breakfast: 80g oats, 250ml milk, 1 banana\n2026-08-20 lunch: 150g chicken, 200g rice'}
+              placeholder={t.ai.importExample}
               className="min-h-24 w-full rounded-md border border-slate-700 bg-slate-950 p-3 text-xs text-slate-100 outline-none focus:border-emerald-400"
             />
           </Field>
@@ -183,10 +184,10 @@ export function BackupManager() {
             onClick={() => void importPastedResponse()}
           >
             <Upload className="mr-2 h-4 w-4" aria-hidden="true" />
-            {t.more.importPasted.replace('{mode}', mode)}
+            {t.more.importPasted.replace('{mode}', mode === 'merge' ? t.more.mergeShort : t.more.overwriteShort)}
           </Button>
 
-          {pasteError ? <Alert className="mt-3" variant="warning">{pasteError}</Alert> : null}
+          {pasteError ? <Alert className="mt-3" variant="warning">{t.ai.errors[pasteError]}</Alert> : null}
         </div>
         {preview ? (
           <BackupPreview

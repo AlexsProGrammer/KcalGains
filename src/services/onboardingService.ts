@@ -25,7 +25,10 @@ export type WizardForm = {
   createPlan: boolean
 }
 
-export type StarterPlanTexts = { title: string }
+export type StarterPlanTexts = {
+  title: string
+  notes: Record<'main' | 'recovery' | 'secondary' | 'upper' | 'volume' | 'full', string>
+}
 
 /** The stored values the wizard starts with. */
 export async function loadWizardForm(): Promise<WizardForm> {
@@ -60,16 +63,16 @@ export const isValidHeight = (value: string) => ProfileSchema.shape.heightCm.unw
 export const isValidBirthYear = (value: string) => ProfileSchema.shape.birthYear.unwrap().safeParse(Number(value)).success
 export const isValidWeight = (value: string) => WeightEntrySchema.shape.weightKg.safeParse(Number(value)).success
 
-function buildStarterPlan(goal: FitnessGoal, { title }: StarterPlanTexts) {
+function buildStarterPlan(goal: FitnessGoal, { title, notes }: StarterPlanTexts) {
   const muscle = goal === 'gain-muscle'
   const days = [
-    ['strength', 'Main lift day'],
-    ['rest', 'Recovery'],
-    ['strength', 'Secondary lift day'],
-    ['rest', 'Recovery'],
-    ['strength', 'Upper-body emphasis'],
-    muscle ? ['hypertrophy', 'Volume work'] : ['rest', 'Recovery'],
-    ['rest', 'Full recovery'],
+    ['strength', notes.main],
+    ['rest', notes.recovery],
+    ['strength', notes.secondary],
+    ['rest', notes.recovery],
+    ['strength', notes.upper],
+    muscle ? ['hypertrophy', notes.volume] : ['rest', notes.recovery],
+    ['rest', notes.full],
   ]
 
   return TrainingPlanSchema.parse({

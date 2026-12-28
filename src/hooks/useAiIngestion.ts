@@ -1,8 +1,7 @@
 import { useRef, useState } from 'react'
 import { announceLogged } from '@/components/log/announceLogged'
 import { db } from '@/db'
-import { useT } from '@/i18n'
-import { aiTotalsMismatch, parseAndValidateAiResponse, resolveAndLinkFoods, saveAiMeal, type LinkedAiFood } from '@/services/aiResponseParserService'
+import { aiTotalsMismatch, parseAndValidateAiResponse, resolveAndLinkFoods, saveAiMeal, type AiResponseIssue, type LinkedAiFood } from '@/services/aiResponseParserService'
 import type { MealType } from '@/services/mealService'
 import type { AiMealItem, AiMealResponse } from '@/types'
 
@@ -12,12 +11,11 @@ function scaled(item: AiMealItem, grams: number): AiMealItem {
 }
 
 export function useAiIngestion() {
-  const { t, locale } = useT()
   const [rawText, setRawText] = useState('')
   const [parsedMeal, setParsedMeal] = useState<AiMealResponse | null>(null)
   const [linkedFoods, setLinkedFoods] = useState<LinkedAiFood[]>([])
   const [amounts, setAmounts] = useState<string[]>([])
-  const [errors, setErrors] = useState<string[]>([])
+  const [errors, setErrors] = useState<AiResponseIssue[]>([])
   const [isProcessing, setIsProcessing] = useState(false)
   const [savedDate, setSavedDate] = useState<string | null>(null)
   // State alone is too late for a second tap.
@@ -27,7 +25,7 @@ export function useAiIngestion() {
     setRawText(text)
     setSavedDate(null)
     committing.current = false
-    const result = parseAndValidateAiResponse(text, locale)
+    const result = parseAndValidateAiResponse(text)
     if (!result.success) {
       setParsedMeal(null)
       setErrors(text.trim() ? result.errors : [])
@@ -54,7 +52,7 @@ export function useAiIngestion() {
     if (!parsedMeal || committing.current) return
     const empty = items.filter((item) => !(item.grams > 0))
     if (empty.length > 0 || !date) {
-      setErrors(date ? empty.map((item) => t.log.aiZeroGrams.replace('{name}', item.name)) : [t.log.dayError])
+      setErrors(date ? empty.map((item) => ({ code: 'zeroGrams', name: item.name })) : [{ code: 'noDay' }])
       return
     }
 
@@ -66,7 +64,7 @@ export function useAiIngestion() {
       setErrors([])
     } catch {
       committing.current = false
-      setErrors([t.log.saveFailed])
+      setErrors([{ code: 'saveFailed' }])
     } finally {
       setIsProcessing(false)
     }

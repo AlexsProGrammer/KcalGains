@@ -1,5 +1,6 @@
 import { showToast } from '@/components/ui/toastStore'
 import { dictionaries, getLocale } from '@/i18n'
+import { pluralOf } from '@/utils/format'
 import { removeLogged, logItems, type Logged, type MealType } from '@/services/mealService'
 import { UNDO_DURATION_MS } from '@/services/deleteWithUndo'
 import type { MealItem } from '@/types'
@@ -19,10 +20,11 @@ export function announceLogged(logged: Logged | Logged[]): void {
   const { date, mealType } = list[0].meal
   const onToday = date === toDateKey()
   const template =
-    list.length === 1 ? (onToday ? t.log.added : t.log.addedOnDay) : onToday ? t.log.addedMeals : t.log.addedMealsOnDay
+    list.length === 1
+      ? (onToday ? t.log.added : t.log.addedOnDay)
+      : pluralOf(locale, list.length, onToday ? t.log.addedMeals : t.log.addedMealsOnDay)
   const message = template
     .replace('{meal}', t.common.mealTypes[mealType])
-    .replace('{count}', String(list.length))
     .replace('{day}', formatDay(date, locale))
 
   showToast(message, {

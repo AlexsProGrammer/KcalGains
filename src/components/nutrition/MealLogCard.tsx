@@ -18,7 +18,7 @@ type MealLogCardProps = {
 }
 
 export function MealLogCard({ meal, profile, offsets, onEdit, onDelete, onFavorite, onUseInBalancer }: MealLogCardProps) {
-  const { t, locale } = useT()
+  const { t, locale, format, plural } = useT()
   const [itemsOpen, setItemsOpen] = useState(false)
 
   const foodIds = useMemo(() => [...new Set(meal.items.map((item) => item.foodId))], [meal.items])
@@ -29,7 +29,8 @@ export function MealLogCard({ meal, profile, offsets, onEdit, onDelete, onFavori
 
   const foodMap = useMemo(() => new Map((foods ?? []).map((food) => [food.id, food])), [foods])
 
-  const count = meal.items.length === 1 ? t.log.oneItem : t.log.manyItems.replace('{count}', String(meal.items.length))
+  const count = plural(meal.items.length, t.log.items)
+  const named = (template: string) => template.replace('{meal}', t.common.mealTypes[meal.mealType])
   const heading = (
     <>
       <span className="block text-sm font-medium text-ink-hi">{t.common.mealTypes[meal.mealType]}</span>
@@ -46,24 +47,24 @@ export function MealLogCard({ meal, profile, offsets, onEdit, onDelete, onFavori
           ) : heading}
         </div>
         <div className="flex items-center gap-2">
-          <span className="num text-xs text-ink-mid">{Number(meal.totalCalories).toFixed(2)} kcal</span>
+          <span className="num text-xs text-ink-mid">{format.energy(meal.totalCalories)} kcal</span>
           {onFavorite ? (
-            <button type="button" aria-label={`Save ${meal.mealType} meal to favorites`} onClick={() => onFavorite(meal)} className="rounded-md border border-line p-1.5 text-ink-mid transition hover:border-accent/40 hover:text-accent-text" title="Save to favorites">
+            <button type="button" aria-label={named(t.nutrition.saveNamed)} onClick={() => onFavorite(meal)} className="rounded-md border border-line p-1.5 text-ink-mid transition hover:border-accent/40 hover:text-accent-text" title={t.common.saveToFavorites}>
               <Star className="h-3.5 w-3.5" />
             </button>
           ) : null}
           {onUseInBalancer ? (
-            <button type="button" aria-label={`Use ${meal.mealType} meal in balancer`} onClick={() => onUseInBalancer(meal)} className="rounded-md border border-line p-1.5 text-ink-mid transition hover:border-accent/40 hover:text-accent-text" title="Use in balancer">
+            <button type="button" aria-label={named(t.nutrition.balanceNamed)} onClick={() => onUseInBalancer(meal)} className="rounded-md border border-line p-1.5 text-ink-mid transition hover:border-accent/40 hover:text-accent-text" title={t.common.useInBalancer}>
               <ArrowRight className="h-3.5 w-3.5" />
             </button>
           ) : null}
           {onEdit ? (
-            <button type="button" aria-label={`Edit ${meal.mealType} meal`} onClick={() => onEdit(meal)} className="rounded-md border border-line p-1.5 text-ink-mid transition hover:border-accent/40 hover:text-accent-text" title="Edit meal">
+            <button type="button" aria-label={named(t.nutrition.editNamed)} onClick={() => onEdit(meal)} className="rounded-md border border-line p-1.5 text-ink-mid transition hover:border-accent/40 hover:text-accent-text" title={t.nutrition.editMeal}>
               <Pencil className="h-3.5 w-3.5" />
             </button>
           ) : null}
           {onDelete ? (
-            <button type="button" aria-label={`Delete ${meal.mealType} meal`} onClick={() => onDelete(meal.id)} className="rounded-md border border-line p-1.5 text-ink-mid transition hover:border-danger/40 hover:text-danger" title="Delete meal">
+            <button type="button" aria-label={named(t.nutrition.deleteNamed)} onClick={() => onDelete(meal.id)} className="rounded-md border border-line p-1.5 text-ink-mid transition hover:border-danger/40 hover:text-danger" title={t.nutrition.deleteMeal}>
               <Trash2 className="h-3.5 w-3.5" />
             </button>
           ) : null}
@@ -73,15 +74,15 @@ export function MealLogCard({ meal, profile, offsets, onEdit, onDelete, onFavori
       <div className="mt-3 grid gap-2 text-[11px] text-ink-mid sm:grid-cols-4">
         <div>
           <span className="block text-[10px] uppercase tracking-[0.12em] text-ink-low">{t.common.protein}</span>
-          <span className="num">{Number(meal.totalProtein).toFixed(2)} g</span>
+          <span className="num">{format.macro(meal.totalProtein)} g</span>
         </div>
         <div>
           <span className="block text-[10px] uppercase tracking-[0.12em] text-ink-low">{t.common.carbs}</span>
-          <span className="num">{Number(meal.totalCarbs).toFixed(2)} g</span>
+          <span className="num">{format.macro(meal.totalCarbs)} g</span>
         </div>
         <div>
           <span className="block text-[10px] uppercase tracking-[0.12em] text-ink-low">{t.common.fat}</span>
-          <span className="num">{Number(meal.totalFat).toFixed(2)} g</span>
+          <span className="num">{format.macro(meal.totalFat)} g</span>
         </div>
         <div>
           <span className="block text-[10px] uppercase tracking-[0.12em] text-ink-low">{t.common.items}</span>
@@ -108,13 +109,13 @@ export function MealLogCard({ meal, profile, offsets, onEdit, onDelete, onFavori
                 <div key={`${item.foodId}-${index}`} className="rounded-md border border-line bg-surface-0 p-2">
                   <div className="flex items-center justify-between gap-3">
                     <span className="text-sm font-medium text-ink-hi">{food ? foodName(food, locale) : item.name || t.log.deletedFood}</span>
-                    {item.kind === 'quick' ? null : <span className="num text-[11px] text-ink-mid">{Number(item.amountInGrams).toFixed(2)}g</span>}
+                    {item.kind === 'quick' ? null : <span className="num text-[11px] text-ink-mid">{format.macro(item.amountInGrams)} g</span>}
                   </div>
                   <div className="mt-2 grid gap-1 text-[11px] text-ink-mid sm:grid-cols-4">
-                    <span>kcal {Number(item.calories).toFixed(2)}</span>
-                    <span>P {Number(item.protein).toFixed(2)}</span>
-                    <span>C {Number(item.carbs).toFixed(2)}</span>
-                    <span>F {Number(item.fat).toFixed(2)}</span>
+                    <span>kcal {format.energy(item.calories)}</span>
+                    <span>{t.common.macroShort.protein} {format.macro(item.protein)}</span>
+                    <span>{t.common.macroShort.carbs} {format.macro(item.carbs)}</span>
+                    <span>{t.common.macroShort.fat} {format.macro(item.fat)}</span>
                   </div>
                 </div>
               )

@@ -6,15 +6,14 @@ import { db } from '@/db'
 import { useT } from '@/i18n'
 import { deleteWithUndo } from '@/services/deleteWithUndo'
 import type { WeightEntry } from '@/types'
-import { parseDateKey } from '@/utils/dates'
 
 export function WeightHistoryList({ days }: { days: HistoryRange }) {
-  const { t, locale, formatNumber } = useT()
+  const { t, format } = useT()
   const entries = useLiveQuery(() => db.weightLogs.toArray(), [], [])
   const [editing, setEditing] = useState<WeightEntry | null | undefined>(undefined)
 
-  const label = (entry: WeightEntry) => `${formatNumber(entry.weightKg)} ${t.common.kg}`
-  const date = (entry: WeightEntry) => parseDateKey(entry.date).toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'short' })
+  const label = (entry: WeightEntry) => `${format.bodyWeight(entry.weightKg)} ${t.common.kg}`
+  const date = (entry: WeightEntry) => format.date(entry.date, { weekday: 'short', day: 'numeric', month: 'short' })
 
   return (
     <>

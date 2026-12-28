@@ -1,3 +1,4 @@
+import { getLabels } from '@/i18n/labels'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { BarChart3 } from 'lucide-react'
 import { useState } from 'react'
@@ -10,10 +11,10 @@ import { useToday } from '@/hooks/useToday'
 import { useT } from '@/i18n'
 import { countedExercises, weeklyVolume, type Category, type StoredWorkout } from '@/services/volumeCalculatorService'
 import { AXIS_COLOR, GRID_COLOR, TOOLTIP_STYLE } from '@/theme/chartColors'
-import { addDays, parseDateKey } from '@/utils/dates'
+import { addDays } from '@/utils/dates'
 
 export function VolumeChartCard({ days }: { days: number | 'all' }) {
-  const { t, locale, formatNumber } = useT()
+  const { t, format } = useT()
   const today = useToday()
   const [metric, setMetric] = useState<'volume' | 'sets'>('volume')
   // '' is everything, otherwise 'category:<key>' or 'exercise:<id>'.
@@ -26,10 +27,7 @@ export function VolumeChartCard({ days }: { days: number | 'all' }) {
   // Only what was trained, so that every choice has something to show.
   const trained = new Map(workouts.flatMap(countedExercises).flatMap((exercise) => (exercise.exerciseId && exercise.sets.length > 0 ? [[exercise.exerciseId, exercise.name ?? exercise.exerciseId] as const] : [])))
   const categories = [...new Set([...trained.keys()].flatMap((id) => categoryById.get(id) ?? []))]
-  const labels: Record<Category, string> = {
-    chest: t.more.catChest, back: t.more.catBack, legs: t.more.catLegs, shoulders: t.more.catShoulders,
-    arms: t.more.catArms, core: t.more.catCore, cardio: t.more.catCardio,
-  }
+  const labels = getLabels(t).category
 
   const [kind, key] = filter.split(/:(.*)/)
   const weeks = weeklyVolume(workouts, {
@@ -39,7 +37,7 @@ export function VolumeChartCard({ days }: { days: number | 'all' }) {
     exerciseId: kind === 'exercise' ? key : undefined,
     categoryById,
   })
-  const data = weeks.map((week) => ({ ...week, label: parseDateKey(week.weekStart).toLocaleDateString(locale, { day: 'numeric', month: 'short' }) }))
+  const data = weeks.map((week) => ({ ...week, label: format.date(week.weekStart, { day: 'numeric', month: 'short' }) }))
   const name = metric === 'volume' ? t.stats.volumeKg : t.train.sets
 
   return (
@@ -67,8 +65,8 @@ export function VolumeChartCard({ days }: { days: number | 'all' }) {
                 <BarChart data={data}>
                   <CartesianGrid strokeDasharray="3 3" stroke={GRID_COLOR} />
                   <XAxis dataKey="label" tick={{ fontSize: 10 }} stroke={AXIS_COLOR} />
-                  <YAxis tick={{ fontSize: 10 }} stroke={AXIS_COLOR} allowDecimals={false} />
-                  <Tooltip contentStyle={TOOLTIP_STYLE} formatter={(value: number) => formatNumber(value)} />
+                  <YAxis tick={{ fontSize: 10 }} stroke={AXIS_COLOR} allowDecimals={false} tickFormatter={format.liftWeight} />
+                  <Tooltip contentStyle={TOOLTIP_STYLE} formatter={(value: number) => format.liftWeight(value)} />
                   <Bar dataKey={metric} fill="rgb(var(--accent-400))" name={name} />
                 </BarChart>
               </ResponsiveContainer>

@@ -19,7 +19,7 @@ type FoodDetailModalProps = {
 }
 
 export function FoodDetailModal({ food: selected, onClose, onSaved, onDelete, onLog }: FoodDetailModalProps) {
-  const { t, locale } = useT()
+  const { t, locale, format } = useT()
   const [grams, setGrams] = useState(100)
   const [isEditing, setIsEditing] = useState(false)
   const [isDirty, setIsDirty] = useState(false)
@@ -62,7 +62,7 @@ export function FoodDetailModal({ food: selected, onClose, onSaved, onDelete, on
         {isEditing ? <CustomFoodForm stickyActions initialFood={food} onDirtyChange={setIsDirty} onSaved={(savedFood) => { onSaved(savedFood); setIsEditing(false) }} onCancel={() => setIsEditing(false)} /> : <>
           {food.brand ? <p className="mt-1 text-sm text-slate-500">{food.brand}</p> : null}
           <div className="mt-5 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
-            {nutrientEntries.map(({ label, value, unit }) => <div key={label} className="rounded-md border border-slate-800 bg-slate-950/60 p-3"><p className="text-xs text-slate-500">{label}</p><p className="mt-1 font-semibold text-slate-100">{Number(value).toFixed(1)} {unit}</p></div>)}
+            {nutrientEntries.map(({ label, value, unit }) => <div key={label} className="rounded-md border border-slate-800 bg-slate-950/60 p-3"><p className="text-xs text-slate-500">{label}</p><p className="mt-1 font-semibold text-slate-100">{(unit === t.common.kcal ? format.energy : format.macro)(Number(value))} {unit}</p></div>)}
           </div>
           <p className="mt-3 text-sm text-amber-300">
             {food.allergenTags.length > 0 ? `${t.common.allergens}: ${food.allergenTags.map((tag) => t.allergen[tag]).join(', ')}` : null}
@@ -73,14 +73,14 @@ export function FoodDetailModal({ food: selected, onClose, onSaved, onDelete, on
             <div className="mt-5 rounded-md border border-slate-800 bg-slate-950/60 p-3 text-sm text-slate-300">
               <p className="text-xs uppercase tracking-wide text-slate-500">{t.food.metadata}</p>
               <div className="mt-2 space-y-2">
-                {food.price !== undefined ? <p>{t.common.price}: {food.price.toFixed(2)} {currency}</p> : null}
-                {food.costPer100g !== undefined ? <p>{t.common.costPer100g}: {food.costPer100g.toFixed(2)} {currency}</p> : null}
+                {food.price !== undefined ? <p>{t.common.price}: {format.price(food.price, currency)}</p> : null}
+                {food.costPer100g !== undefined ? <p>{t.common.costPer100g}: {format.price(food.costPer100g, currency)}</p> : null}
                 {food.notes ? <p>{t.common.notes}: {food.notes}</p> : null}
               </div>
             </div>
           ) : null}
           {stored === null ? <Button type="button" className="mt-5 w-full" onClick={() => void cacheFoodFromOpenFoodFacts(selected)}>{t.barcode.addToLibrary}</Button> : null}
-          <label className="mt-5 block text-sm text-slate-300">{t.food.amountLabel.replace('{grams}', String(grams))}<input type="range" min="1" max="500" value={grams} onChange={(event) => setGrams(Number(event.target.value))} className="mt-2 w-full accent-emerald-400" /></label>
+          <label className="mt-5 block text-sm text-slate-300">{t.food.amountLabel.replace('{grams}', format.macro(grams))}<input type="range" min="1" max="500" value={grams} onChange={(event) => setGrams(Number(event.target.value))} className="mt-2 w-full accent-emerald-400" /></label>
         </>}
     </Dialog>
   )

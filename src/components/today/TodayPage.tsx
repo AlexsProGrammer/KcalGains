@@ -22,13 +22,13 @@ import { MealQuickEditorModal } from '@/components/nutrition/MealQuickEditorModa
 import type { Meal } from '@/types'
 import { sumMeals } from '@/services/daySummaryService'
 import { round } from '@/services/mealService'
-import { parseDateKey } from '@/utils/dates'
+import { getLabels } from '@/i18n/labels'
 import { deleteWithUndo } from '@/services/deleteWithUndo'
 
 const mealOrder = ['breakfast', 'lunch', 'dinner', 'snack'] as const
 
 export function TodayPage() {
-  const { t } = useT()
+  const { t, format, plural } = useT()
   const { dateKey: selectedDate, today: todayKey } = useSelectedDay()
   const { addFood } = useLogActions()
   const [editing, setEditing] = useState<Meal | null>(null)
@@ -58,6 +58,9 @@ export function TodayPage() {
 
   const groupedMeals = mealOrder.map((mealType) => ({ mealType, meals: meals.filter((meal) => meal.mealType === mealType) }))
 
+  const energy = (value: number | string) => (typeof value === 'number' ? format.energy(value) : value)
+  const macroValue = (value: number | string) => (typeof value === 'number' ? format.macro(value) : value)
+
   const bmi = useMemo(() => {
     if (!weightKg || !profile.heightCm) return null
     const heightMeters = profile.heightCm / 100
@@ -74,7 +77,7 @@ export function TodayPage() {
       return (
         <CompleteProfileCard>
           <p className="num text-ink-hi">
-            {t.targets.eatenTitle}: {Math.round(summary.eaten.calories)} kcal · {t.today.protein} {Math.round(summary.eaten.protein)} g · {t.today.carbs} {Math.round(summary.eaten.carbs)} g · {t.common.fat} {Math.round(summary.eaten.fat)} g
+            {t.targets.eatenTitle}: {format.energy(summary.eaten.calories)} kcal · {t.today.protein} {format.macro(summary.eaten.protein)} g · {t.today.carbs} {format.macro(summary.eaten.carbs)} g · {t.common.fat} {format.macro(summary.eaten.fat)} g
           </p>
           <ul>
             {!profile.heightCm ? <li>• {t.today.setupHeight}</li> : null}
@@ -93,13 +96,13 @@ export function TodayPage() {
             <div>
               <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-accent-text">{t.today.heroWeight}</p>
               <div className="mt-3 flex items-end gap-3">
-                <span className="text-4xl font-semibold text-ink-hi num">{weightKg ?? '--'}kg</span>
-                <span className="text-sm text-ink-mid">BMI {bmi ? bmi.toFixed(1) : '--'}</span>
+                <span className="text-4xl font-semibold text-ink-hi num">{weightKg ? format.bodyWeight(weightKg) : '--'} kg</span>
+                <span className="text-sm text-ink-mid">BMI {bmi ? format.bodyWeight(bmi) : '--'}</span>
               </div>
               <ProgressBar className="mt-5" value={Math.min(100, ((bmi ?? 22) / 30) * 100)} color="accent" />
               <div className="mt-2 flex justify-between text-[11px] text-ink-low">
                 <span>{t.today.healthyRange}</span>
-                <span>18.5–24.9</span>
+                <span>{format.macro(18.5)}–{format.macro(24.9)}</span>
               </div>
             </div>
             <div className="rounded-xl border border-line bg-surface-0 p-4">
@@ -107,15 +110,15 @@ export function TodayPage() {
               <div className="mt-4 space-y-3">
                 <div className="flex items-center justify-between">
                   <span className="text-ink-mid">{t.today.calories}</span>
-                  <span className="num font-medium text-ink-hi">{totals.calories}/{targets.calories}</span>
+                  <span className="num font-medium text-ink-hi">{format.energy(totals.calories)}/{energy(targets.calories)}</span>
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-ink-mid">{t.today.protein}</span>
-                  <span className="num font-medium text-ink-hi">{totals.protein}/{targets.protein}</span>
+                  <span className="num font-medium text-ink-hi">{format.macro(totals.protein)}/{macroValue(targets.protein)}</span>
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-ink-mid">{t.today.carbs}</span>
-                  <span className="num font-medium text-ink-hi">{totals.carbs}/{targets.carbs}</span>
+                  <span className="num font-medium text-ink-hi">{format.macro(totals.carbs)}/{macroValue(targets.carbs)}</span>
                 </div>
               </div>
             </div>
@@ -129,12 +132,12 @@ export function TodayPage() {
         <Card>
           <CardContent className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-7">
             {[
-              [t.today.calories, `${totals.calories}/${targets.calories}`],
-              [t.today.protein, `${totals.protein}/${targets.protein}g`],
-              [t.today.carbs, `${totals.carbs}/${targets.carbs}g`],
-              [t.common.fat, `${totals.fat}/${targets.fat}g`],
+              [t.today.calories, `${format.energy(totals.calories)}/${energy(targets.calories)}`],
+              [t.today.protein, `${format.macro(totals.protein)}/${macroValue(targets.protein)} g`],
+              [t.today.carbs, `${format.macro(totals.carbs)}/${macroValue(targets.carbs)} g`],
+              [t.common.fat, `${format.macro(totals.fat)}/${macroValue(targets.fat)} g`],
               [t.today.daysOnTarget, `${onTargetDays}/7`],
-              [t.today.streak, `${streak} ${t.common.days}`],
+              [t.today.streak, plural(streak, t.common.days)],
               [t.train.sessions, `${workoutCount}`],
             ].map(([label, value]) => (
               <div key={label} className="min-w-0 rounded-xl border border-line bg-surface-0 p-3">
@@ -155,7 +158,7 @@ export function TodayPage() {
               <div>
                 <p className="text-[10px] uppercase tracking-[0.14em] text-accent-text">{t.today.adherence}</p>
                 <h3 className="mt-2 text-2xl font-semibold text-ink-hi">{onTargetDays}/7 {t.today.daysOnTarget}</h3>
-                <p className="num text-sm text-ink-mid">{t.today.streak}: {streak} {t.common.days}</p>
+                <p className="num text-sm text-ink-mid">{t.today.streak}: {plural(streak, t.common.days)}</p>
               </div>
               <Trophy className="h-9 w-9 text-accent-text" />
             </div>
@@ -165,7 +168,7 @@ export function TodayPage() {
                 return (
                   <div key={`${day.date}-${index}`} className="flex flex-1 flex-col items-center gap-2">
                     <div className={`h-12 w-full rounded-full ${active ? 'bg-accent-fill' : 'bg-surface-2'}`} />
-                    <span className="text-[10px] text-ink-low">{parseDateKey(day.date).toLocaleDateString(undefined, { weekday: 'short' }).slice(0, 1)}</span>
+                    <span className="text-[10px] text-ink-low">{format.date(day.date, { weekday: 'short' }).slice(0, 1)}</span>
                   </div>
                 )
               })}
@@ -183,11 +186,11 @@ export function TodayPage() {
             <div>
               <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-accent-text">{t.today.calories}</p>
               <div className="mt-2 flex items-baseline gap-2">
-                <span className="text-3xl font-semibold text-ink-hi num">{totals.calories}</span>
-                <span className="text-sm text-ink-mid">/ {targets.calories}</span>
+                <span className="text-3xl font-semibold text-ink-hi num">{format.energy(totals.calories)}</span>
+                <span className="text-sm text-ink-mid">/ {energy(targets.calories)}</span>
               </div>
               <p className={`mt-2 text-sm ${caloriesRemaining >= 0 ? 'text-accent-text' : 'text-warning'}`}>
-                {!ready ? '' : caloriesRemaining >= 0 ? t.today.caloriesRemaining.replace('{value}', String(caloriesRemaining)) : t.today.caloriesOver.replace('{value}', String(Math.abs(caloriesRemaining)))}
+                {!ready ? '' : caloriesRemaining >= 0 ? t.today.caloriesRemaining.replace('{value}', format.energy(caloriesRemaining)) : t.today.caloriesOver.replace('{value}', format.energy(Math.abs(caloriesRemaining)))}
               </p>
             </div>
           </div>
@@ -201,7 +204,7 @@ export function TodayPage() {
               <div key={macro}>
                 <div className="mb-1 flex items-center justify-between text-xs text-ink-mid">
                   <span>{label}</span>
-                  <span className="num">{current}/{target}g</span>
+                  <span className="num">{format.macro(current)}/{macroValue(target)} g</span>
                 </div>
                 <ProgressBar value={Number(current) / Math.max(Number(target), 1) * 100} color={macro} />
               </div>
@@ -238,7 +241,7 @@ export function TodayPage() {
                   <div className="flex items-center justify-between gap-3">
                     <h3 className="text-sm font-medium text-ink-hi">{t.common.mealTypes[mealType]}</h3>
                     <div className="flex items-center gap-2">
-                      <span className="num text-xs text-ink-low">{Math.round(sumMeals(mealEntries).calories)} kcal</span>
+                      <span className="num text-xs text-ink-low">{format.energy(sumMeals(mealEntries).calories)} kcal</span>
                       <Button type="button" size="sm" variant="ghost" aria-label={t.log.addToMeal.replace('{meal}', t.common.mealTypes[mealType])} onClick={() => addFood(mealType)}>
                         <Plus className="h-4 w-4" aria-hidden="true" />
                         {t.log.addFood}
@@ -281,19 +284,19 @@ export function TodayPage() {
               <CardContent className="space-y-3 text-sm">
                 <div className="flex items-center justify-between">
                   <span className="text-ink-mid">{t.common.source}</span>
-                  <span className="text-ink-hi capitalize">{ready.source}</span>
+                  <span className="text-ink-hi">{getLabels(t).targetSource[ready.source]}</span>
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-ink-mid">{t.today.calories}</span>
-                  <span className="num text-ink-hi">{ready.target.calories}</span>
+                  <span className="num text-ink-hi">{format.energy(ready.target.calories)}</span>
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-ink-mid">{t.today.protein}</span>
-                  <span className="num text-ink-hi">{ready.target.protein}g</span>
+                  <span className="num text-ink-hi">{format.macro(ready.target.protein)} g</span>
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-ink-mid">{t.today.carbs}</span>
-                  <span className="num text-ink-hi">{ready.target.carbs}g</span>
+                  <span className="num text-ink-hi">{format.macro(ready.target.carbs)} g</span>
                 </div>
                 <TargetCalculation summary={ready} />
               </CardContent>
@@ -308,10 +311,10 @@ export function TodayPage() {
         <Card>
           <CardHeader icon={<TrendingUp />} title={t.today.quickStats} />
           <CardContent className="space-y-3 text-sm">
-            <div className="flex items-center justify-between"><span className="text-ink-mid">{t.today.tdee}</span><span className="num text-ink-hi">{ready?.tdee ?? '–'}</span></div>
-            <div className="flex items-center justify-between"><span className="text-ink-mid">{t.today.weight}</span><span className="num text-ink-hi">{weightKg ?? '--'} kg</span></div>
+            <div className="flex items-center justify-between"><span className="text-ink-mid">{t.today.tdee}</span><span className="num text-ink-hi">{ready ? format.energy(ready.tdee) : '–'}</span></div>
+            <div className="flex items-center justify-between"><span className="text-ink-mid">{t.today.weight}</span><span className="num text-ink-hi">{weightKg ? format.bodyWeight(weightKg) : '--'} kg</span></div>
             <div className="flex items-center justify-between"><span className="text-ink-mid">{t.today.daysOnTarget}</span><span className="num text-ink-hi">{onTargetDays}/7</span></div>
-            <div className="flex items-center justify-between"><span className="text-ink-mid">{t.today.streak}</span><span className="num text-ink-hi">{streak} {t.common.days}</span></div>
+            <div className="flex items-center justify-between"><span className="text-ink-mid">{t.today.streak}</span><span className="num text-ink-hi">{plural(streak, t.common.days)}</span></div>
           </CardContent>
         </Card>
 

@@ -2,6 +2,14 @@ import { BrowserMultiFormatReader, type IScannerControls } from '@zxing/browser'
 import { getFoodByBarcode } from '@/db/foodRepository'
 import { fetchProductByBarcode, type ProductLookup } from '@/services/openFoodFactsService'
 
+/** The component words these. */
+export type CameraError = 'needsHttps' | 'denied' | 'noCamera' | 'failed'
+
+export function cameraError(error: unknown): CameraError {
+  const code = error instanceof Error ? error.message : ''
+  return code === 'needsHttps' || code === 'denied' || code === 'noCamera' ? code : 'failed'
+}
+
 export type BarcodeScannerControls = {
   stop: () => void
   toggleTorch: () => Promise<boolean>
@@ -9,11 +17,11 @@ export type BarcodeScannerControls = {
 
 async function requestCameraPermission(): Promise<void> {
   if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
-    throw new Error('Camera access requires HTTPS on your phone. Open the app over an HTTPS URL, then allow camera access.')
+    throw new Error('needsHttps')
   }
 
   if (typeof window !== 'undefined' && !window.isSecureContext) {
-    throw new Error('Camera access is blocked on this phone URL because it is not HTTPS. Use an HTTPS dev URL, then allow camera access.')
+    throw new Error('needsHttps')
   }
 
   try {
@@ -24,14 +32,14 @@ async function requestCameraPermission(): Promise<void> {
     stream.getTracks().forEach((track) => track.stop())
   } catch (error) {
     if (error instanceof DOMException && error.name === 'NotAllowedError') {
-      throw new Error('Camera permission was denied. Allow camera access in your browser settings and try again.')
+      throw new Error('denied')
     }
 
     if (error instanceof DOMException && error.name === 'NotFoundError') {
-      throw new Error('No camera was found on this device.')
+      throw new Error('noCamera')
     }
 
-    throw new Error('The camera could not be opened. Check browser permissions and try again.')
+    throw new Error('failed')
   }
 }
 
@@ -60,7 +68,7 @@ export async function startBarcodeScanner(
       },
     )
   } catch (error) {
-    throw error instanceof Error ? error : new Error('Unable to start the camera.')
+    throw error instanceof Error ? error : new Error('failed')
   }
 
   return {

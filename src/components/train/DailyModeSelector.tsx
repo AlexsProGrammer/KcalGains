@@ -1,3 +1,4 @@
+import { getLabels, labelOf, presetText } from '@/i18n/labels'
 import { useMemo, type ReactNode } from 'react'
 import { Dumbbell, HeartPulse, MoonStar, Trophy } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -20,25 +21,16 @@ const defaultBuiltinModes = [
   { key: 'rest', icon: MoonStar },
 ] as const
 
-function builtinLabel(t: ReturnType<typeof useT>['t'], key: string): string {
-  const map: Record<string, string> = {
-    strength: t.more.sportStrength,
-    mma: t.more.sportMma,
-    cardio: t.more.sportCardio,
-    rest: t.more.sportRest,
-  }
-  return map[key] ?? key
-}
-
 export function DailyModeSelector({ children }: { children?: ReactNode }) {
-  const { t } = useT()
+  const { t, format } = useT()
+  const labels = getLabels(t)
   const { settings } = useSettings()
   const today = useToday()
   const day = useDayContext(today)
 
   const modes = useMemo(() => {
     const configured = settings.trainingModes ?? []
-    return configured.map((mode) => ({ key: mode.id, label: mode.label, icon: Dumbbell }))
+    return configured.map((mode) => ({ key: mode.id, label: presetText(t, mode), icon: Dumbbell }))
   }, [settings.trainingModes])
 
   const current = day?.context ?? contextForMode(today, 'rest')
@@ -83,17 +75,17 @@ export function DailyModeSelector({ children }: { children?: ReactNode }) {
               onClick={() => void applyMode(key)}
             >
               <Icon className="mr-2 h-4 w-4" />
-              {builtinLabel(t, key)}
+              {labels.sportType[key]}
             </Button>
           ))}
         </div>
 
         <div className="rounded-xl border border-line bg-surface-0 p-3 text-sm text-ink-mid">
-          <div className="font-medium text-ink-hi">{(preset?.sportType ?? current.sportType) === 'rest' ? t.train.restDay : `${t.train.todayPrefix} ${preset?.label ?? current.sportType}`}</div>
+          <div className="font-medium text-ink-hi">{(preset?.sportType ?? current.sportType) === 'rest' ? t.train.restDay : `${t.train.todayPrefix} ${preset ? presetText(t, preset) : labelOf(labels.sportType, current.sportType)}`}</div>
           <div className="mt-1 text-xs text-ink-mid">
-            {t.train.modeMinutes.replace('{minutes}', String(shown.durationMinutes)).replace('{intensity}', shown.intensity).replace('{phase}', shown.seasonPhase)}
+            {t.train.modeMinutes.replace('{minutes}', String(shown.durationMinutes)).replace('{intensity}', labels.intensity[shown.intensity]).replace('{phase}', labels.phase[shown.seasonPhase])}
           </div>
-          {hydrationMl ? <div className="mt-1 text-xs">{t.targets.hydration.replace('{ml}', String(hydrationMl))}</div> : null}
+          {hydrationMl ? <div className="mt-1 text-xs">{t.targets.hydration.replace('{ml}', format.energy(hydrationMl))}</div> : null}
           <div className="mt-1"><TargetCalculation summary={summary} /></div>
           {day?.isManual && day.hasPlan ? (
             <Button type="button" size="sm" variant="ghost" className="mt-2" onClick={() => void db.trainingContext.where('date').equals(toDateKey()).delete()}>

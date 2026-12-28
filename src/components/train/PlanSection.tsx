@@ -20,13 +20,13 @@ import { TRAINING_PLAN_DAY_KEYS } from '@/schemas/trainingPlan.schema'
 import { getPlannedDay, isDayDone, isDayLogged, isPlanFinished, manualTick, type PlannedDay } from '@/services/plannedDay'
 import { followPlan, toggleTick } from '@/services/trainingPlanService'
 import type { WorkoutLog } from '@/types'
-import { addDays, getWeekStart, parseDateKey } from '@/utils/dates'
+import { addDays, getWeekStart } from '@/utils/dates'
 
 const linkStyles = 'text-sm font-medium text-accent-text underline-offset-4 hover:underline'
 
 /** Today's session, the running workout and this week, in that order. */
 export function PlanSection() {
-  const { t } = useT()
+  const { t, format } = useT()
   const { settings } = useSettings()
   const today = useToday()
   const { plans, broken, activePlan, needsChoice, isLoading } = useTrainingPlans()
@@ -79,7 +79,7 @@ export function PlanSection() {
 
     if (!todayPlanned) {
       if (!isPlanFinished(activePlan, today)) {
-        const date = parseDateKey(getWeekStart(activePlan.weekStart ?? today)).toLocaleDateString(settings.locale)
+        const date = format.date(getWeekStart(activePlan.weekStart ?? today))
         return <p className="text-sm text-ink-mid">{t.train.startsOn.replace('{title}', activePlan.title).replace('{date}', date)}</p>
       }
       return (
@@ -188,7 +188,7 @@ export function PlanSection() {
               {openDay.day.exercises.map((exercise) => (
                 <li key={exercise.id}>
                   <span className="font-medium text-ink-hi">{exercise.name}</span>{' '}
-                  {exercise.sets.map((set) => `${set.reps} × ${set.weightKg} kg`).join(', ')}
+                  {exercise.sets.map((set) => `${set.reps} × ${format.liftWeight(set.weightKg)} kg`).join(', ')}
                 </li>
               ))}
             </ul>

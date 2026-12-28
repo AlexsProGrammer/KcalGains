@@ -29,7 +29,7 @@ import type { Food } from '@/types'
 import { foodName } from '@/utils/foodName'
 
 export function BalancerContainer() {
-  const { t, locale } = useT()
+  const { t, locale, plural } = useT()
   const { profile: currentProfile } = useProfile()
   const foods = useLiveQuery(() => db.foods.orderBy('name').toArray(), [], [])
   const { dateKey, isToday } = useSelectedDay()
@@ -146,7 +146,7 @@ export function BalancerContainer() {
           <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-low">{t.balancer.foodPool} ({balancer.selectedFoods.length}/8)</h3>
           <FoodPicker filterMode="suggest" selectedIds={balancer.selectedFoods.map((food) => food.id)} full={balancer.selectedFoods.length >= 8} onSelect={toggleFood} />
         </div>
-        {removedCount > 0 ? <Alert className="mt-3" variant="warning">{t.balancer.removedFoods.replace('{count}', String(removedCount))}</Alert> : null}
+        {removedCount > 0 ? <Alert className="mt-3" variant="warning">{plural(removedCount, t.balancer.removedFoods)}</Alert> : null}
         {balancer.check.tooMany ? <Alert className="mt-3" variant="warning">{t.balancer.tooMany}</Alert> : null}
         <SelectedFoodList foods={balancer.selectedFoods} constraints={balancer.constraints} grams={grams} errors={balancer.check.ingredients} onUpdate={balancer.updateConstraint} onRemove={balancer.removeFood} />
         {balancer.result ? (

@@ -1,3 +1,4 @@
+import { DecimalTextInput } from '@/components/ui/decimal-input'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState, type FormEvent } from 'react'
 import { useSelectedDay } from '@/components/app-shell/SelectedDay'
@@ -26,7 +27,7 @@ export function WeightQuickAddModal({ open, ...props }: WeightQuickAddModalProps
 }
 
 function WeightForm({ onClose, defaultDate, entry }: Omit<WeightQuickAddModalProps, 'open'>) {
-  const { t, formatNumber } = useT()
+  const { t, format } = useT()
   const selectedDay = useSelectedDay()
   const [pickedDate, setDate] = useState<string | null>(null)
   // `null` shows the stored value of the day.
@@ -57,7 +58,7 @@ function WeightForm({ onClose, defaultDate, entry }: Omit<WeightQuickAddModalPro
         return saveWeight(date, weightKg, typedNote ?? entry.note)
       })
       if (!saved) return setError(t.targets.weightDateTaken)
-      showToast(t.common.weightSaved.replace('{weight}', formatNumber(saved.weightKg)).replace('{date}', saved.date))
+      showToast(t.common.weightSaved.replace('{weight}', format.bodyWeight(saved.weightKg)).replace('{date}', format.date(saved.date)))
       onClose()
     } catch {
       setError(t.weight.error)
@@ -83,7 +84,7 @@ function WeightForm({ onClose, defaultDate, entry }: Omit<WeightQuickAddModalPro
           <TextInput type="date" value={date} onChange={(event) => setDate(event.target.value)} />
         </Field>
         <Field label={t.weight.label}>
-          <TextInput inputMode="decimal" value={weight} aria-invalid={Boolean(error)} onChange={(event) => setWeight(event.target.value)} placeholder="80.0" />
+          <DecimalTextInput value={weight} aria-invalid={Boolean(error)} onText={setWeight} placeholder={format.bodyWeight(80)} />
         </Field>
         <Field label={t.weight.note}>
           <TextInput value={note} onChange={(event) => setNote(event.target.value)} placeholder={t.weight.notePlaceholder} />

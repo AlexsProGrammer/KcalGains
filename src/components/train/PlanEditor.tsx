@@ -1,3 +1,5 @@
+import { presetText } from '@/i18n/labels'
+import { DecimalInput } from '@/components/ui/decimal-input'
 import { Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Field, SelectInput, TextInput } from '@/components/ui/field'
@@ -26,7 +28,7 @@ function FieldError({ message }: { message?: string }) {
 const newSet = (): PlannedSet => ({ id: crypto.randomUUID(), reps: 0, weightKg: 0, rpe: 8, note: '' })
 
 export function PlanEditor({ plan, isEditing, errors, exercises, onChange }: Props) {
-  const { t } = useT()
+  const { t, format } = useT()
   const { settings } = useSettings()
   const modes = settings.trainingModes.filter((mode) => mode.sportType.toLowerCase() !== 'rest')
 
@@ -70,7 +72,7 @@ export function PlanEditor({ plan, isEditing, errors, exercises, onChange }: Pro
             <div className="font-medium text-ink-hi">{weekdayLabel(t, day.dayKey)}</div>
             <SelectInput value={findPreset(modes, day.trainingMode)?.id ?? day.trainingMode} disabled={!isEditing} aria-label={`${weekdayLabel(t, day.dayKey)}: ${t.common.type}`} onChange={(event) => updateDay(day.id, (current) => ({ ...current, trainingMode: event.target.value }))}>
               <option value="rest">{t.train.rest}</option>
-              {modes.map((mode) => <option key={mode.id} value={mode.id}>{mode.label}</option>)}
+              {modes.map((mode) => <option key={mode.id} value={mode.id}>{presetText(t, mode)}</option>)}
               {day.trainingMode === 'rest' || findPreset(modes, day.trainingMode) ? null : <option value={day.trainingMode}>{day.trainingMode}</option>}
             </SelectInput>
             {isEditing ? (
@@ -109,14 +111,14 @@ export function PlanEditor({ plan, isEditing, errors, exercises, onChange }: Pro
                         {isEditing ? (
                           <>
                             <TextInput type="number" inputMode="numeric" min="0" value={set.reps} aria-label={`${exercise.name} ${number}: ${t.train.repsHeader}`} aria-invalid={Boolean(errors[`${path}.reps`])} className="px-2 text-xs" onChange={(event) => updateSet(day.id, exercise.id, set.id, { reps: Number(event.target.value || 0) })} />
-                            <TextInput type="number" inputMode="decimal" min="0" step="0.5" value={set.weightKg} aria-label={`${exercise.name} ${number}: ${t.train.kgHeader}`} aria-invalid={Boolean(errors[`${path}.weightKg`])} className="px-2 text-xs" onChange={(event) => updateSet(day.id, exercise.id, set.id, { weightKg: Number(event.target.value || 0) })} />
-                            <TextInput type="number" inputMode="decimal" min="1" max="10" value={set.rpe ?? ''} aria-label={`${exercise.name} ${number}: ${t.train.rpeHeader}`} aria-invalid={Boolean(errors[`${path}.rpe`])} className="px-2 text-xs" onChange={(event) => updateSet(day.id, exercise.id, set.id, { rpe: event.target.value ? Number(event.target.value) : undefined })} />
+                            <DecimalInput value={set.weightKg} aria-label={`${exercise.name} ${number}: ${t.train.kgHeader}`} aria-invalid={Boolean(errors[`${path}.weightKg`])} className="px-2 text-xs" onValue={(weightKg) => updateSet(day.id, exercise.id, set.id, { weightKg: weightKg || 0 })} />
+                            <DecimalInput value={set.rpe} aria-label={`${exercise.name} ${number}: ${t.train.rpeHeader}`} aria-invalid={Boolean(errors[`${path}.rpe`])} className="px-2 text-xs" onValue={(rpe) => updateSet(day.id, exercise.id, set.id, { rpe: Number.isNaN(rpe) ? undefined : rpe })} />
                             <button type="button" className="text-ink-low hover:text-rose-300" aria-label={t.train.removeSet} onClick={() => updateExercise(day.id, exercise.id, (current) => ({ ...current, sets: current.sets.filter((entry) => entry.id !== set.id) }))}>
                               <Trash2 className="h-4 w-4" />
                             </button>
                           </>
                         ) : (
-                          <><span>{set.reps}</span><span>{set.weightKg}</span><span>{set.rpe ?? '–'}</span><span /></>
+                          <><span>{set.reps}</span><span>{format.liftWeight(set.weightKg)}</span><span>{set.rpe === undefined ? '–' : format.macro(set.rpe)}</span><span /></>
                         )}
                       </div>
                       <FieldError message={errors[`${path}.reps`]} />

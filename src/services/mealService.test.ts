@@ -58,6 +58,6 @@ describe('AI import', () => {
   })
 
   it('rejects an item with 0 g and names it', () => {
-    expect(parseAndValidateAiResponse(answer(0))).toEqual({ success: false, errors: [expect.stringContaining('Cooked rice')] })
+    expect(parseAndValidateAiResponse(answer(0))).toEqual({ success: false, errors: [{ code: 'zeroGrams', name: 'Cooked rice' }] })
   })
 })

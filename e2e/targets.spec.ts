@@ -18,8 +18,8 @@ test('a logged weight reaches Today and Progress', async ({ page }) => {
   await page.reload()
 
   // 10·95 + 6.25·180 − 5·age + 5, times 1.35 for a lightly active day.
-  const calories = Math.round((950 + 1125 - 5 * (now.getFullYear() - 1995) + 5) * 1.35)
-  await expect(page.getByText('95 kg').first()).toBeVisible()
+  const calories = Math.round((950 + 1125 - 5 * (now.getFullYear() - 1995) + 5) * 1.35).toLocaleString('en-US')
+  await expect(page.getByText('95.0 kg').first()).toBeVisible()
   await expect(page.getByText(`/ ${calories}`).first()).toBeVisible()
 
   await page.goto('/progress')

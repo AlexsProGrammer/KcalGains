@@ -1,3 +1,4 @@
+import type { Locale } from '@/types'
 import type { Food, Profile } from '@/types'
 import { normalizeFoodMicros } from '@/schemas/food.schema'
 
@@ -110,9 +111,9 @@ export function changedMicronutrientTargets(
 }
 
 /** The unit is the end of the key: `…Mg` or `…Mcg`. A missing value shows as a dash. */
-export function formatMicronutrient(value: number | undefined, key: MicronutrientKey): string {
+export function formatMicronutrient(value: number | undefined, key: MicronutrientKey, locale: Locale = 'en'): string {
   if (value === undefined) return '–'
-  return `${Number(value.toFixed(value < 10 ? 2 : 0))} ${key.endsWith('Mcg') ? 'µg' : 'mg'}`
+  return `${new Intl.NumberFormat(locale, { maximumFractionDigits: value < 10 ? 2 : 0 }).format(value)} ${key.endsWith('Mcg') ? 'µg' : 'mg'}`
 }
 
 /** Below this share of the day's calories, a nutrient says too little to be rated. */

@@ -4,16 +4,9 @@ import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { useT } from '@/i18n'
 import { useStoragePersistence } from '@/hooks/useStoragePersistence'
 
-function formatMegabytes(bytes: number | null): string {
-  if (bytes === null) {
-    return 'Unavailable'
-  }
-
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
-}
-
 export function StorageStatus() {
-  const { t } = useT()
+  const { t, format } = useT()
+  const formatMegabytes = (bytes: number | null) => (bytes === null ? t.common.unavailable : `${format.macro(bytes / (1024 * 1024))} MB`)
   const { isPersisted, quotaUsageBytes, quotaTotalBytes, requestPermission } = useStoragePersistence()
   const StatusIcon = isPersisted ? ShieldCheck : ShieldOff
   const statusLabel = isPersisted === null ? t.more.storageChecking : isPersisted ? t.more.storageGranted : t.more.storageUnavailable

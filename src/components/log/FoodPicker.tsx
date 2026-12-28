@@ -33,7 +33,7 @@ type FoodPickerProps = {
 }
 
 export function FoodPicker({ onSelect, onSelectFavorite, filterMode = 'search', selectedIds, full = false }: FoodPickerProps) {
-  const { t, locale } = useT()
+  const { t, locale, format } = useT()
   const [query, setQuery] = useState('')
   const [activeIndex, setActiveIndex] = useState(-1)
   const [scanning, setScanning] = useState(false)
@@ -59,7 +59,7 @@ export function FoodPicker({ onSelect, onSelectFavorite, filterMode = 'search', 
     key: `${section}-${food.id}`,
     section,
     label: foodName(food, locale),
-    detail: `${Math.round(food.calories)} ${t.common.kcal} / 100 g`,
+    detail: `${format.energy(food.calories)} ${t.common.kcal} / 100 g`,
     icon: selected.has(food.id) ? <Check className="h-4 w-4 text-accent-text" aria-hidden="true" /> : <Plus className="h-4 w-4" aria-hidden="true" />,
     pick: () => void choose(food),
     disabled: full && !selected.has(food.id),
@@ -76,7 +76,7 @@ export function FoodPicker({ onSelect, onSelectFavorite, filterMode = 'search', 
           key: `favorite-${favorite.id}`,
           section: t.log.favorites,
           label: favorite.label,
-          detail: `${Math.round(favorite.totalCalories)} ${t.common.kcal}`,
+          detail: `${format.energy(favorite.totalCalories)} ${t.common.kcal}`,
           icon: <Star className="h-4 w-4" aria-hidden="true" />,
           pick: () => onSelectFavorite(favorite),
         }))
@@ -143,7 +143,7 @@ export function FoodPicker({ onSelect, onSelectFavorite, filterMode = 'search', 
       {remoteMessage ? <p role="status" className="text-xs text-warning">{remoteMessage}</p> : null}
       {search.hidden.length > 0 ? (
         <p className="text-xs text-ink-low">
-          {hiddenSummary(t, search.hidden)}{' '}
+          {hiddenSummary(t, locale, search.hidden)}{' '}
           {filterMode === 'search' ? (
             <button type="button" className="font-semibold text-accent-text underline underline-offset-4" onClick={() => search.setShowHidden(!search.showHidden)}>
               {search.showHidden ? t.food.hideAgain : t.food.showAnyway}

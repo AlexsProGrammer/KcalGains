@@ -1,8 +1,9 @@
-import type { en } from '@/i18n/en'
-import type { de } from '@/i18n/de'
+import type { Dictionary } from '@/i18n/en'
 import type { Cost } from '@/services/mealCost'
+import type { Locale } from '@/types'
+import { createFormatters, pluralOf } from '@/utils/format'
 
-export function costText(t: typeof en | typeof de, { cost, unpriced }: Cost): string {
-  const template = unpriced === 0 ? '€{cost}' : unpriced === 1 ? t.planner.unpricedOne : t.planner.unpricedMany
-  return template.replace('{cost}', cost.toFixed(2)).replace('{count}', String(unpriced))
+export function costText(t: Dictionary, locale: Locale, { cost, unpriced }: Cost): string {
+  const price = createFormatters(locale).price(cost)
+  return unpriced === 0 ? price : pluralOf(locale, unpriced, t.planner.unpriced).replace('{cost}', price)
 }

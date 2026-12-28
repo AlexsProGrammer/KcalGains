@@ -1,3 +1,4 @@
+import { useT } from '@/i18n'
 import { Component, Suspense } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { AppShell } from '@/components/app-shell/AppShell'
@@ -9,6 +10,22 @@ import { TrainPage } from '@/components/train/TrainPage'
 import { PlansPage } from '@/components/train/PlansPage'
 import { ProgressPage } from '@/components/progress/ProgressPage'
 import { Button } from '@/components/ui/button'
+
+function RouteError() {
+  const { t } = useT()
+  return (
+    <div className="flex min-h-[40vh] items-center justify-center p-6">
+      <div className="w-full max-w-md rounded-xl border border-line bg-surface-1 p-6 text-center">
+        <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-accent-text">{t.app.somethingWentWrong}</p>
+        <h2 className="text-xl font-semibold text-ink-hi">{t.app.pageCouldNotLoad}</h2>
+        <p className="mt-2 text-sm text-ink-mid">{t.app.tryAgain}</p>
+        <Button className="mt-5" onClick={() => window.location.reload()}>
+          {t.common.refresh}
+        </Button>
+      </div>
+    </div>
+  )
+}
 
 class RouteErrorBoundary extends Component<{ children: React.ReactNode }, { hasError: boolean }> {
   constructor(props: { children: React.ReactNode }) {
@@ -22,18 +39,7 @@ class RouteErrorBoundary extends Component<{ children: React.ReactNode }, { hasE
 
   render() {
     if (this.state.hasError) {
-      return (
-        <div className="flex min-h-[40vh] items-center justify-center p-6">
-          <div className="w-full max-w-md rounded-xl border border-line bg-surface-1 p-6 text-center">
-            <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-accent-text">Something went wrong</p>
-            <h2 className="text-xl font-semibold text-ink-hi">This page could not be loaded</h2>
-            <p className="mt-2 text-sm text-ink-mid">Try going back or refreshing the page.</p>
-            <Button className="mt-5" onClick={() => window.location.reload()}>
-              Refresh
-            </Button>
-          </div>
-        </div>
-      )
+      return <RouteError />
     }
 
     return this.props.children

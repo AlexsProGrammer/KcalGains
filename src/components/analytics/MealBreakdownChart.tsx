@@ -21,7 +21,7 @@ function getRangeDates(days: number | 'all', meals: Meal[], endKey: string) {
 }
 
 export function MealBreakdownChart({ days = 30 }: { days?: number | 'all' }) {
-  const { t } = useT()
+  const { t, format } = useT()
   const meals = useLiveQuery(() => db.meals.toArray(), [], []) as Meal[]
 
   const today = useToday()
@@ -63,7 +63,7 @@ export function MealBreakdownChart({ days = 30 }: { days?: number | 'all' }) {
 
   const breakdownData = macroSlices(macroAverage).map((slice) => ({ ...slice, name: t.progress[slice.key] }))
 
-  const label = days === 'all' ? t.progress.allTime : `${days}d`
+  const label = days === 'all' ? t.progress.allTime : t.progress.daysShort.replace('{days}', String(days))
 
   return (
     <Card>
@@ -76,10 +76,10 @@ export function MealBreakdownChart({ days = 30 }: { days?: number | 'all' }) {
             <div className="h-48 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
-                  <Pie data={breakdownData} cx="50%" cy="50%" labelLine={false} label={({ name, value }) => `${name} ${value}`} outerRadius="60%" fill="#8884d8" dataKey="value">
+                  <Pie data={breakdownData} cx="50%" cy="50%" labelLine={false} label={({ name, value }) => `${name} ${format.energy(value)}`} outerRadius="60%" fill="#8884d8" dataKey="value">
                     {breakdownData.map((slice) => <Cell key={slice.key} fill={slice.color} />)}
                   </Pie>
-                  <Tooltip contentStyle={TOOLTIP_STYLE} formatter={(value: number) => t.progress.kcalPerDay.replace('{value}', String(value))} />
+                  <Tooltip contentStyle={TOOLTIP_STYLE} formatter={(value: number) => t.progress.kcalPerDay.replace('{value}', format.energy(value))} />
                 </PieChart>
               </ResponsiveContainer>
             </div>
@@ -87,20 +87,20 @@ export function MealBreakdownChart({ days = 30 }: { days?: number | 'all' }) {
             <div className="grid grid-cols-3 gap-4 text-center">
               <div className="rounded-md bg-slate-900 p-3">
                 <p className="text-xs text-slate-400">{t.progress.protein}</p>
-                <p className="text-lg font-semibold text-macro-protein">{macroAverage.protein.toFixed(1)}g</p>
+                <p className="text-lg font-semibold text-macro-protein">{format.macro(macroAverage.protein)} g</p>
               </div>
               <div className="rounded-md bg-slate-900 p-3">
                 <p className="text-xs text-slate-400">{t.progress.carbs}</p>
-                <p className="text-lg font-semibold text-macro-carbs">{macroAverage.carbs.toFixed(1)}g</p>
+                <p className="text-lg font-semibold text-macro-carbs">{format.macro(macroAverage.carbs)} g</p>
               </div>
               <div className="rounded-md bg-slate-900 p-3">
                 <p className="text-xs text-slate-400">{t.progress.fat}</p>
-                <p className="text-lg font-semibold text-macro-fat">{macroAverage.fat.toFixed(1)}g</p>
+                <p className="text-lg font-semibold text-macro-fat">{format.macro(macroAverage.fat)} g</p>
               </div>
             </div>
 
             <div className="w-full text-center">
-              <p className="text-sm font-semibold text-slate-100">{t.progress.avgTotal.replace('{calories}', macroAverage.calories.toFixed(0))}</p>
+              <p className="text-sm font-semibold text-slate-100">{t.progress.avgTotal.replace('{calories}', format.energy(macroAverage.calories))}</p>
               <p className="text-xs text-slate-400">{t.progress.acrossDays.replace('{days}', String(macroAverage.totalDays))}</p>
             </div>
           </div>

@@ -1,3 +1,4 @@
+import { getLabels, labelOf, presetText } from '@/i18n/labels'
 import { useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Home, UtensilsCrossed, Dumbbell, TrendingUp, MoreHorizontal, Plus, Github } from 'lucide-react'
@@ -59,8 +60,9 @@ export function AppShell() {
   const trainingModeLabel = useMemo(() => {
     const sportType = todayTrainingContext?.sportType ?? 'rest'
     const preset = resolvePreset(settings.trainingModes, todayTrainingContext)
-    return preset?.label ?? (sportType === 'rest' ? 'Rest day' : sportType)
-  }, [settings.trainingModes, todayTrainingContext])
+    if (preset) return presetText(t, preset)
+    return sportType === 'rest' ? t.train.restDay : labelOf(getLabels(t).sportType, sportType)
+  }, [settings.locale, settings.trainingModes, todayTrainingContext])
 
   const forceOnboarding =
     typeof window !== 'undefined' &&
@@ -174,7 +176,7 @@ export function AppShell() {
             <main className="mx-auto min-w-0 max-w-7xl px-3 pb-28 pt-3 sm:px-6 lg:px-8 lg:pb-10 lg:pt-4">
               {isPersisted === false ? (
                 <div className="mb-4 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
-                  Browser storage is not persistent yet. Your local data may not survive browser restarts until storage persistence is enabled.
+                  {t.shell.storageWarning}
                 </div>
               ) : null}
 

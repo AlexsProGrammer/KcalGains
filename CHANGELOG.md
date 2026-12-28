@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.7.14 – 2026-12-29
+
+### Please check after updating
+- Numbers look different: calories are whole numbers, macros have at most one decimal, body weight always has one decimal and prices two.
+- In decimal fields "," and "." both mean the decimal point. Do not type thousands separators: "2.500" is read as 2.5.
+
+### Changed
+- Numbers and dates follow the app language, not the browser language.
+- Stored values such as goals, phases and sport types are shown with readable names.
+- Built-in training presets are shown in the app language until you change their text.
+
+### Fixed
+- German mode no longer shows English texts, including error messages, hints and labels for screen readers. Names of exercises and foods are not translated.
+- Long decimals no longer appear. Stored values stay exact; only the display is rounded.
+- Decimal fields accept a comma, such as "80,5".
+
 ## 0.7.13 – 2026-12-29
 
 ### Please check after updating

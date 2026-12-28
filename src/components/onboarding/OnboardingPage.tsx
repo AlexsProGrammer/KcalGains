@@ -1,3 +1,5 @@
+import { getLabels } from '@/i18n/labels'
+import { DecimalTextInput } from '@/components/ui/decimal-input'
 import { ArrowLeft, ArrowRight, Sparkles, Target, Trophy } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -37,7 +39,7 @@ function FieldError({ message }: { message?: string }) {
 
 export function OnboardingPage({ modalMode = false }: { modalMode?: boolean }) {
   const navigate = useNavigate()
-  const { t } = useT()
+  const { t, format } = useT()
   const text = t.onboarding
 
   const [step, setStep] = useState(0)
@@ -125,7 +127,7 @@ export function OnboardingPage({ modalMode = false }: { modalMode?: boolean }) {
         <div className="grid gap-4 md:grid-cols-2">
           <div>
             <Field label={text.height}>
-              <TextInput type="number" inputMode="decimal" min="80" max="260" step="0.5" value={form.heightCm} aria-invalid={Boolean(heightError)} onChange={(event) => update('heightCm', event.target.value)} placeholder="180" />
+              <DecimalTextInput value={form.heightCm} aria-invalid={Boolean(heightError)} onText={(text) => update('heightCm', text)} placeholder="180" />
             </Field>
             <FieldError message={heightError} />
           </div>
@@ -182,7 +184,7 @@ export function OnboardingPage({ modalMode = false }: { modalMode?: boolean }) {
               {FitnessGoalSchema.options.map((value) => <option key={value} value={value}>{text.goal[value]}</option>)}
             </SelectInput>
           </Field>
-          <Field label={text.targetRate.replace('{rate}', `${Number(form.goalRate) > 0 ? '+' : ''}${Number(form.goalRate).toFixed(2)}`)}>
+          <Field label={text.targetRate.replace('{rate}', format.signed(Number(form.goalRate)))}>
             <input type="range" min="-1.5" max="1.5" step="0.05" value={form.goalRate} onChange={(event) => update('goalRate', event.target.value)} className="mt-1 w-full accent-emerald-500" />
           </Field>
         </div>
@@ -230,7 +232,7 @@ export function OnboardingPage({ modalMode = false }: { modalMode?: boolean }) {
       content: (
         <div>
           <Field label={text.weight}>
-            <TextInput type="number" inputMode="decimal" min="30" max="350" step="0.1" value={form.weightKg} aria-invalid={Boolean(weightError)} onChange={(event) => update('weightKg', event.target.value)} placeholder="80.0" />
+            <DecimalTextInput value={form.weightKg} aria-invalid={Boolean(weightError)} onText={(text) => update('weightKg', text)} placeholder={format.bodyWeight(80)} />
           </Field>
           <FieldError message={weightError} />
         </div>
@@ -257,7 +259,7 @@ export function OnboardingPage({ modalMode = false }: { modalMode?: boolean }) {
                     className={`flex items-center gap-2 rounded-xl border px-2 py-2 text-left transition-colors ${active ? 'border-accent/40 bg-accent/12 text-accent-text' : 'border-line bg-surface-0 text-ink-mid hover:bg-surface-1'}`}
                   >
                     <span className="h-4 w-4 rounded-full border border-white/20" style={{ backgroundColor: option.swatch }} />
-                    <span className="text-[11px] font-medium">{option.label}</span>
+                    <span className="text-[11px] font-medium">{getLabels(t).accent[option.value]}</span>
                   </button>
                 )
               })}
@@ -291,7 +293,7 @@ export function OnboardingPage({ modalMode = false }: { modalMode?: boolean }) {
 
     try {
       const title = values.goal === 'lose-fat' ? text.planFatLoss : values.goal === 'gain-muscle' ? text.planMuscle : text.planBalanced
-      await saveOnboarding(values, { title })
+      await saveOnboarding(values, { title, notes: text.starterNotes })
       persistOnboardingDecision('completed')
       leave()
     } catch {

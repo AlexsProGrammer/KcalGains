@@ -10,7 +10,7 @@ import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { db } from '@/db'
 import { useFoodSearch } from '@/hooks/useFoodSearch'
 import { useT } from '@/i18n'
-import { summarizeHidden } from '@/services/foodFilterService'
+import { hiddenSummary } from '@/components/food/hiddenSummary'
 import type { Food } from '@/types'
 import { foodName } from '@/utils/foodName'
 import { showToast } from '@/components/ui/toastStore'
@@ -26,13 +26,6 @@ export function FoodManagement() {
   const { logFood } = useLogActions()
 
   const notify = (template: string, food: Food) => showToast(template.replace('{name}', foodName(food, locale)))
-
-  const reasons = summarizeHidden(search.hidden)
-    .map(({ key, count }) => {
-      const label = key === 'diet' ? t.food.reasonDiet : key === 'unknown' ? t.food.reasonUnknown : t.allergen[key]
-      return `${label} (${count})`
-    })
-    .join(', ')
 
   const remoteMessage = {
     found: null,
@@ -65,7 +58,7 @@ export function FoodManagement() {
           />
           {search.hidden.length > 0 ? (
             <p className="mt-3 text-xs text-slate-500">
-              {t.food.hiddenSummary.replace('{count}', String(search.hidden.length)).replace('{reasons}', reasons)}{' '}
+              {hiddenSummary(t, locale, search.hidden)}{' '}
               <button type="button" className="font-semibold text-accent-text underline underline-offset-4" onClick={() => search.setShowHidden(!search.showHidden)}>
                 {search.showHidden ? t.food.hideAgain : t.food.showAnyway}
               </button>

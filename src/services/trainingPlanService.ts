@@ -84,14 +84,14 @@ function clamp(value: unknown, min: number, max: number, fallback: number): numb
 }
 
 /** Limits values to the allowed range and fills empty texts. */
-export function repairPlan(record: Loose): TrainingPlan {
+export function repairPlan(record: Loose, names = { title: 'Training plan', exercise: 'Exercise' }): TrainingPlan {
   const plan = normalize(record)
   const days = objects(plan.days)
 
   return TrainingPlanSchema.parse({
     ...plan,
     id: text(record.id, crypto.randomUUID()),
-    title: text(record.title, 'Training plan'),
+    title: text(record.title, names.title),
     repeatWeeks: Math.round(clamp(record.repeatWeeks, 1, 999, 1)),
     weekStart: /^\d{4}-\d{2}-\d{2}$/.test(String(plan.weekStart)) ? plan.weekStart : getWeekStart(toDateKey()),
     completedDayIds: (plan.completedDayIds as unknown[]).filter((id) => typeof id === 'string'),
@@ -107,7 +107,7 @@ export function repairPlan(record: Loose): TrainingPlan {
         exercises: objects(day.exercises).map((exercise) => ({
           id: exercise.id,
           exerciseId: text(exercise.exerciseId, String(exercise.id)),
-          name: text(exercise.name, 'Exercise'),
+          name: text(exercise.name, names.exercise),
           notes: typeof exercise.notes === 'string' ? exercise.notes : undefined,
           sets: objects(exercise.sets).map((set) => ({
             id: set.id,

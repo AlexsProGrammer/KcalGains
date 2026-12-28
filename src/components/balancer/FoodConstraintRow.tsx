@@ -1,3 +1,4 @@
+import { DecimalInput } from '@/components/ui/decimal-input'
 import { Lock, LockOpen, Trash2 } from 'lucide-react'
 import { useT } from '@/i18n'
 import type { Food } from '@/types'
@@ -15,9 +16,7 @@ type Props = {
   onRemove: () => void
 }
 
-const inputStyles = 'min-h-8 rounded border border-slate-700 bg-slate-950 px-2 text-xs text-slate-100 aria-[invalid=true]:border-danger'
-const shown = (value: number) => (Number.isNaN(value) ? '' : value)
-const read = (value: string) => (value === '' ? Number.NaN : Number(value))
+const inputStyles = 'min-h-8 w-full min-w-0 rounded border border-slate-700 bg-slate-950 px-2 text-xs text-slate-100 aria-[invalid=true]:border-danger'
 
 export function FoodConstraintRow({ food, constraint, calculatedGrams, error, onUpdate, onRemove }: Props) {
   const { t, locale } = useT()
@@ -34,12 +33,12 @@ export function FoodConstraintRow({ food, constraint, calculatedGrams, error, on
     <div>
       <div className="grid grid-cols-[1fr_4.5rem_4.5rem_auto_auto] items-center gap-2 text-sm">
         <span className="truncate text-slate-300">{name}</span>
-        <input type="number" min="0" value={shown(constraint.minGrams)} aria-label={`${name} minimum grams`} aria-invalid={error === 'minAboveMax'} onChange={(event) => onUpdate({ minGrams: read(event.target.value) })} className={inputStyles} />
-        <input type="number" min="0" value={shown(constraint.maxGrams)} aria-label={`${name} maximum grams`} aria-invalid={Boolean(error)} onChange={(event) => onUpdate({ maxGrams: read(event.target.value) })} className={inputStyles} />
-        <button type="button" onClick={toggleLock} aria-label={locked ? `Unlock ${name}` : `Lock ${name}`} aria-pressed={locked} className="text-slate-400 hover:text-emerald-300">
+        <DecimalInput value={constraint.minGrams} aria-label={t.balancer.minGrams.replace('{name}', name)} aria-invalid={error === 'minAboveMax'} onValue={(minGrams) => onUpdate({ minGrams })} className={inputStyles} />
+        <DecimalInput value={constraint.maxGrams} aria-label={t.balancer.maxGrams.replace('{name}', name)} aria-invalid={Boolean(error)} onValue={(maxGrams) => onUpdate({ maxGrams })} className={inputStyles} />
+        <button type="button" onClick={toggleLock} aria-label={(locked ? t.balancer.unlockNamed : t.balancer.lockNamed).replace('{name}', name)} aria-pressed={locked} className="text-slate-400 hover:text-emerald-300">
           {locked ? <Lock className="h-4 w-4" /> : <LockOpen className="h-4 w-4" />}
         </button>
-        <button type="button" onClick={onRemove} aria-label={`Remove ${name}`} className="text-slate-500 hover:text-rose-300"><Trash2 className="h-4 w-4" /></button>
+        <button type="button" onClick={onRemove} aria-label={t.log.removeNamed.replace('{name}', name)} className="text-slate-500 hover:text-rose-300"><Trash2 className="h-4 w-4" /></button>
       </div>
       {error ? <p role="alert" className="mt-1 text-xs text-danger">{t.balancer[error]}</p> : null}
     </div>

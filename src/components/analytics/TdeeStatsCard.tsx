@@ -11,7 +11,7 @@ import { getWeightForDate } from '@/services/weightService'
 import { addDays } from '@/utils/dates'
 
 export function TdeeStatsCard() {
-  const { t, formatNumber } = useT()
+  const { t, format } = useT()
   const data = useDayData()
   if (!data) return null
 
@@ -52,11 +52,11 @@ export function TdeeStatsCard() {
           </>
         ) : (
           <>
-            <p className="num text-3xl font-bold text-ink-hi">{t.progress.kcalPerDay.replace('{value}', formatNumber(result.tdee))}</p>
-            <p className="num">{result.weeklyWeightDeltaKg >= 0 ? '+' : ''}{formatNumber(result.weeklyWeightDeltaKg, { maximumFractionDigits: 2 })} kg/week</p>
+            <p className="num text-3xl font-bold text-ink-hi">{t.progress.kcalPerDay.replace('{value}', format.energy(result.tdee))}</p>
+            <p className="num">{t.progress.kgPerWeek.replace('{value}', format.signed(result.weeklyWeightDeltaKg))}</p>
           </>
         )}
-        {profile.measuredTdee ? <p>{t.targets.measuredInUse.replace('{kcal}', formatNumber(profile.measuredTdee.kcal))}</p> : null}
+        {profile.measuredTdee ? <p>{t.targets.measuredInUse.replace('{kcal}', format.energy(profile.measuredTdee.kcal))}</p> : null}
         <div className="flex flex-wrap gap-2">
           {result.tdee !== null && result.tdee > 0 && usesAutomaticTargets(settings) ? (
             <Button type="button" onClick={() => void useMeasured(result.tdee!)}>{t.targets.useMeasured}</Button>

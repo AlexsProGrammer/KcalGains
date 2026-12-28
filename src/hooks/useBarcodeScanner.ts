@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { startBarcodeScanner, type BarcodeScannerControls } from '@/services/barcodeScannerService'
+import { cameraError, startBarcodeScanner, type BarcodeScannerControls, type CameraError } from '@/services/barcodeScannerService'
 
 type UseBarcodeScannerOptions = {
   enabled: boolean
@@ -10,7 +10,7 @@ export function useBarcodeScanner({ enabled, onDetected }: UseBarcodeScannerOpti
   const videoRef = useRef<HTMLVideoElement>(null)
   const onDetectedRef = useRef(onDetected)
   const controlsRef = useRef<BarcodeScannerControls | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<CameraError | null>(null)
   const [isScanning, setIsScanning] = useState(false)
 
   onDetectedRef.current = onDetected
@@ -28,7 +28,7 @@ export function useBarcodeScanner({ enabled, onDetected }: UseBarcodeScannerOpti
       (barcode) => onDetectedRef.current(barcode),
       (scannerError) => {
         if (isActive) {
-          setError(scannerError.message)
+          setError(cameraError(scannerError))
         }
       },
     ).then((controls) => {
@@ -40,7 +40,7 @@ export function useBarcodeScanner({ enabled, onDetected }: UseBarcodeScannerOpti
       }
     }).catch((scannerError: unknown) => {
       if (isActive) {
-        setError(scannerError instanceof Error ? scannerError.message : 'Unable to access the camera.')
+        setError(cameraError(scannerError))
         setIsScanning(false)
       }
     })

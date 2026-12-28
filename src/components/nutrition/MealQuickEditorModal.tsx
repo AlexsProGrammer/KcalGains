@@ -1,3 +1,4 @@
+import { DecimalTextInput } from '@/components/ui/decimal-input'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { PencilLine, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
@@ -53,7 +54,7 @@ const toRow = (item: MealItem): Row => ({
 const validAmount = (row: Row) => row.item.kind === 'quick' || (row.amount.trim() !== '' && Number(row.amount) > 0)
 
 function Editor({ meal, date: initialDate, mealType: initialType, onClose }: Omit<MealQuickEditorModalProps, 'open'>) {
-  const { t, locale } = useT()
+  const { t, locale, format } = useT()
   const selectedDay = useSelectedDay()
   const [date, setDate] = useState(meal?.date ?? initialDate ?? selectedDay.dateKey)
   const [mealType, setMealType] = useState<MealType>(meal?.mealType ?? initialType ?? mealTypeForTime())
@@ -178,18 +179,14 @@ function Editor({ meal, date: initialDate, mealType: initialType, onClose }: Omi
           <li key={row.key} className="rounded-lg border border-line bg-surface-0 p-3">
             <div className="flex items-center gap-2">
               <span className="min-w-0 flex-1 truncate font-medium text-ink-hi">{name(row.item)}</span>
-              <span className="num shrink-0 text-xs">{Math.round(row.item.calories)} {t.common.kcal}</span>
+              <span className="num shrink-0 text-xs">{format.energy(row.item.calories)} {t.common.kcal}</span>
               {row.item.kind === 'food' ? (
-                <TextInput
-                  type="number"
-                  inputMode="decimal"
-                  min={0}
-                  step="any"
+                <DecimalTextInput
                   className="w-20 shrink-0"
                   value={row.amount}
                   aria-label={t.log.amountFor.replace('{name}', name(row.item))}
                   aria-invalid={showErrors && !validAmount(row)}
-                  onChange={(event) => setAmount(row.key, event.target.value)}
+                  onText={(text) => setAmount(row.key, text)}
                 />
               ) : null}
               <Button type="button" variant="ghost" size="icon" className="shrink-0" aria-label={t.log.removeNamed.replace('{name}', name(row.item))} onClick={() => setRows((current) => current.filter((entry) => entry.key !== row.key))}>
@@ -203,7 +200,7 @@ function Editor({ meal, date: initialDate, mealType: initialType, onClose }: Omi
 
       {rows.length > 0 ? (
         <p className="num mt-3 font-medium text-ink-hi">
-          {t.log.total}: {Math.round(totals.calories)} {t.common.kcal} · {t.common.protein} {Math.round(totals.protein)} g · {t.common.carbs} {Math.round(totals.carbs)} g · {t.common.fat} {Math.round(totals.fat)} g
+          {t.log.total}: {format.energy(totals.calories)} {t.common.kcal} · {t.common.protein} {format.macro(totals.protein)} g · {t.common.carbs} {format.macro(totals.carbs)} g · {t.common.fat} {format.macro(totals.fat)} g
         </p>
       ) : null}
       {saveFailed ? <Alert className="mt-3" variant="error">{t.log.saveFailed}</Alert> : null}
@@ -219,7 +216,7 @@ function Editor({ meal, date: initialDate, mealType: initialType, onClose }: Omi
                   {ITEM_MACROS.map((macro) => (
                     <label key={macro} className="min-w-0">
                       <span className="mb-1 block truncate text-[10px] text-ink-low">{t.common[macro]}</span>
-                      <TextInput type="number" min={0} step="any" className="px-2" value={row.typed[macro] ?? String(row.item[macro])} aria-invalid={invalidMacro(row, macro)} onChange={(event) => setMacro(row.key, macro, event.target.value)} />
+                      <DecimalTextInput className="px-2" value={row.typed[macro] ?? String(row.item[macro])} aria-invalid={invalidMacro(row, macro)} onText={(text) => setMacro(row.key, macro, text)} />
                       {invalidMacro(row, macro) ? <span role="alert" className="mt-1 block text-[10px] text-danger">{t.log.numberError}</span> : null}
                     </label>
                   ))}
@@ -229,8 +226,8 @@ function Editor({ meal, date: initialDate, mealType: initialType, onClose }: Omi
             <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs sm:grid-cols-3">
               {MICRONUTRIENT_KEYS.map((key) => (
                 <div key={key} className="flex justify-between gap-2">
-                  <dt className="text-ink-low">{key.replace(/(Mg|Mcg)$/, '').replace(/([A-Z])/g, ' $1').replace(/^./, (char) => char.toUpperCase())}</dt>
-                  <dd className="num">{formatMicronutrient(micros[key], key)}</dd>
+                  <dt className="text-ink-low">{t.micro[key]}</dt>
+                  <dd className="num">{formatMicronutrient(micros[key], key, locale)}</dd>
                 </div>
               ))}
             </dl>
