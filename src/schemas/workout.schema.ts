@@ -43,6 +43,13 @@ export const LoggedExerciseSchema = z.object({
   notes: z.string().optional(),
 })
 
+/** The plan day a workout was done for, in the week that starts on `weekStart`. */
+export const PlanReferenceSchema = z.object({
+  planId: z.string().min(1),
+  dayId: z.string().min(1),
+  weekStart: IsoDateSchema,
+})
+
 export const WorkoutLogSchema = z.object({
   id: z.string().uuid(),
   date: IsoDateSchema,
@@ -51,5 +58,6 @@ export const WorkoutLogSchema = z.object({
   title: z.string().min(1),
   exercises: z.array(LoggedExerciseSchema),
   estimatedCaloriesBurned: z.number().nonnegative().optional(),
+  plan: PlanReferenceSchema.optional(),
   updatedAt: z.string().optional(),
 })

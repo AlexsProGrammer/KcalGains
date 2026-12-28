@@ -4,6 +4,8 @@ import { DEFAULT_APP_SETTINGS } from '@/schemas/settings.schema'
 import { resolveDailyTargets } from '@/services/targetResolverService'
 import type { DynamicMacroTargets } from '@/services/dynamicTargetService'
 import { useToday } from '@/hooks/useToday'
+import { resolveDayContext } from '@/services/plannedDay'
+import { loadActivePlan } from '@/services/trainingPlanService'
 
 const fallbackSettings = DEFAULT_APP_SETTINGS
 
@@ -20,7 +22,8 @@ export function useDynamicTargets(dateOverride?: string): DynamicMacroTargets & 
     const profile = await db.profile.toCollection().first()
     const settings = await db.settings.get('app-settings') ?? fallbackSettings
     const workouts = await db.workouts.toArray()
-    const trainingContext = await db.trainingContext.where('date').equals(dateKey).first()
+    const manual = await db.trainingContext.where('date').equals(dateKey).first()
+    const trainingContext = resolveDayContext(manual, await loadActivePlan(), dateKey)
     const isWorkoutDay = workouts.some((workout) => 'date' in workout && workout.date === dateKey) || Boolean(trainingContext && trainingContext.sportType !== 'rest')
     const resolved = resolveDailyTargets({ profile, settings, recentWeightKg: profile?.weightKg, isWorkoutDay, trainingContext })
 
@@ -35,7 +38,7 @@ export function useDynamicTargets(dateOverride?: string): DynamicMacroTargets & 
       source: resolved.source,
       reason: resolved.reason,
     }
-  }, [dateKey, db.trainingContext, db.settings, db.profile, db.workouts], {
+  }, [dateKey], {
     targets: {
       calories: 2000,
       protein: 150,

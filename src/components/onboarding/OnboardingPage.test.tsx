@@ -52,7 +52,9 @@ describe('setup wizard', () => {
     expect(await db.profile.toArray()).toMatchObject([{ heightCm: 180, birthYear: 1995, sex: 'male', weightKg: 80 }])
     expect(await db.weightLogs.toArray()).toMatchObject([{ date: toDateKey(), weightKg: 80, smoothedWeightKg: 80 }])
     expect(await db.trainingPlans.toArray()).toMatchObject([{ weekStart: getWeekStart(toDateKey()) }])
-    expect(await db.trainingContext.count()).toBe(7)
+    // Plan days are calculated, not copied.
+    expect(await db.trainingContext.count()).toBe(0)
+    expect((await db.settings.get('app-settings'))?.activePlanId).toBe((await db.trainingPlans.toArray())[0].id)
   })
 
   it('says what is wrong next to each invalid field', async () => {
@@ -87,7 +89,7 @@ describe('setup wizard', () => {
     cleanup()
 
     const plans = await db.trainingPlans.toArray()
-    await db.trainingContext.where('date').equals(toDateKey()).modify({ sportType: 'cardio' })
+    await db.trainingContext.put({ id: 'manual', date: toDateKey(), sportType: 'cardio', intensity: 'moderate', durationMinutes: 60, seasonPhase: 'offseason' })
 
     await openWizard()
     click(/continue/i)
@@ -118,7 +120,7 @@ describe('setup wizard', () => {
   })
 
   it('saves nothing when one of the writes fails', async () => {
-    const spy = vi.spyOn(db.trainingContext, 'put').mockRejectedValue(new Error('full'))
+    const spy = vi.spyOn(db.trainingPlans, 'put').mockRejectedValue(new Error('full'))
     await openWizard()
     await fillWizard()
     click(/finish setup/i)

@@ -25,3 +25,27 @@ export async function repairShiftedPlanDates(transaction: Transaction): Promise<
     .filter((context) => !context.customMode)
     .delete()
 }
+
+/** Older versions copied plan days into `trainingContext`, where they looked like a choice by hand. */
+export function isCopiedPlanDay(context: { date?: unknown; customMode?: unknown }, today = toDateKey()): boolean {
+  return typeof context.date === 'string' && context.date >= today && !context.customMode
+}
+
+/** Plan days are now calculated, and one plan is followed. */
+export async function followOnePlan(transaction: Transaction): Promise<void> {
+  await transaction
+    .table<TrainingDayContext>('trainingContext')
+    .toCollection()
+    .filter((context) => isCopiedPlanDay(context))
+    .delete()
+
+  const plans = await transaction.table<TrainingPlan>('trainingPlans').toArray()
+  if (plans.length !== 1) return
+
+  await transaction
+    .table('settings')
+    .toCollection()
+    .modify((settings: { activePlanId?: string | null }) => {
+      if (settings.activePlanId === undefined) settings.activePlanId = plans[0].id
+    })
+}

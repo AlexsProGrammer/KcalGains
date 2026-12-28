@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Home, UtensilsCrossed, Dumbbell, TrendingUp, MoreHorizontal, Plus, Github } from 'lucide-react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
-import { useLiveQuery } from 'dexie-react-hooks'
 import { Button } from '@/components/ui/button'
 import { FoodDataNotice } from '@/components/food/FoodDataNotice'
 import { OnboardingPage } from '@/components/onboarding/OnboardingPage'
@@ -19,7 +18,7 @@ import { useReducedMotion } from '@/hooks/useReducedMotion'
 import { useSettings } from '@/hooks/useSettings'
 import { useStoragePersistence } from '@/hooks/useStoragePersistence'
 import { useT } from '@/i18n'
-import { db } from '@/db'
+import { useDayContext } from '@/hooks/useDayContext'
 import { useToday } from '@/hooks/useToday'
 
 const ONBOARDING_STATE_KEY = 'kcalgains.onboardingState'
@@ -52,7 +51,7 @@ export function AppShell() {
   const { t } = useT()
   const reduceMotion = useReducedMotion()
   const today = useToday()
-  const todayTrainingContext = useLiveQuery(() => db.trainingContext.where('date').equals(today).first(), [today], null)
+  const todayTrainingContext = useDayContext(today)?.context
   const trainingModeLabel = useMemo(() => {
     const sportType = todayTrainingContext?.sportType ?? 'rest'
     const preset = settings.trainingModes.find((mode) => mode.sportType === sportType)
@@ -94,7 +93,7 @@ export function AppShell() {
   }, [location.pathname])
 
   const currentTitle = useMemo(() => {
-    const match = navItems.find((item) => item.to === location.pathname)
+    const match = navItems.find((item) => item.to === location.pathname || (item.to === '/train' && location.pathname.startsWith('/train/')))
     if (match) return t.nav[match.key as keyof typeof t.nav]
     if (location.pathname.startsWith('/more')) return t.nav.more
     if (location.pathname === '/onboarding') return t.nav.onboarding

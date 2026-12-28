@@ -4,9 +4,7 @@ import { Clock3, Dumbbell, Flame, TrendingUp } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { StatCard } from '@/components/ui/stat-card'
-import { DailyModeSelector } from '@/components/train/DailyModeSelector'
-import { TrainingPlanGenerator } from '@/components/train/TrainingPlanGenerator'
-import { WorkoutLoggerCard } from '@/components/workout/WorkoutLoggerCard'
+import { PlanSection } from '@/components/train/PlanSection'
 import { db } from '@/db'
 import { useT } from '@/i18n'
 import { WorkoutSchema } from '@/schemas/workout.schema'
@@ -85,16 +83,7 @@ export function TrainPage() {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3">
-        <StatCard icon={<Dumbbell />} label={t.train.sessions} value={summary.sessions} />
-        <StatCard icon={<Flame />} label={t.train.volume} value={summary.totalVolume} />
-        <StatCard icon={<Clock3 />} label={t.train.sets} value={summary.totalSets} />
-      </div>
-
-      <DailyModeSelector />
-      <TrainingPlanGenerator />
-
-      <WorkoutLoggerCard />
+      <PlanSection />
 
       <Card>
         <CardHeader icon={<TrendingUp />} title={t.train.recentWorkouts} />
@@ -165,13 +154,14 @@ export function TrainPage() {
                         }}>{t.common.cancel}</Button>
                         <Button type="button" size="sm" onClick={async () => {
                           if (!editDraft) return
-                          const next = WorkoutSchema.parse({
-                            ...workout,
+                          const patch = WorkoutSchema.pick({ date: true, type: true, durationMinutes: true }).safeParse({
                             date: editDraft.date,
                             type: editDraft.type,
                             durationMinutes: editDraft.durationMinutes ? Number(editDraft.durationMinutes) : 0,
                           })
-                          await db.workouts.put(next)
+                          if (!patch.success) return
+                          // `update`, not `put`: keeps the exercises and the plan day of a logged workout.
+                          await db.workouts.update(workout.id, patch.data)
                           setEditingWorkoutId(null)
                           setEditDraft(null)
                         }}>{t.common.save}</Button>
@@ -203,6 +193,12 @@ export function TrainPage() {
           )}
         </CardContent>
       </Card>
+
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3">
+        <StatCard icon={<Dumbbell />} label={t.train.sessions} value={summary.sessions} />
+        <StatCard icon={<Flame />} label={t.train.volume} value={summary.totalVolume} />
+        <StatCard icon={<Clock3 />} label={t.train.sets} value={summary.totalSets} />
+      </div>
     </div>
   )
 }

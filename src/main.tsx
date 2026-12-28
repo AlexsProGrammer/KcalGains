@@ -3,7 +3,7 @@ import '@/index.css'
 
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BrowserRouter } from 'react-router-dom'
+import { createBrowserRouter, RouterProvider } from 'react-router-dom'
 import { AppRoutes } from '@/routes'
 import { ThemeProvider } from '@/theme/ThemeProvider'
 import { db } from '@/db'
@@ -19,12 +19,13 @@ void db.open()
     console.error('Failed to seed the local food database.', error)
   })
 
+// A data router, which `useBlocker` needs to hold a page with unsaved changes.
+const router = createBrowserRouter([{ path: '*', element: <AppRoutes /> }])
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ThemeProvider>
-      <BrowserRouter>
-        <AppRoutes />
-      </BrowserRouter>
+      <RouterProvider router={router} />
     </ThemeProvider>
   </StrictMode>,
 )

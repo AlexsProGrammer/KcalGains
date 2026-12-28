@@ -217,7 +217,7 @@ describe('import', () => {
   })
 
   it('rejects files from a newer version', async () => {
-    const result = await previewImport(asFile({ ...onlyFoodsAndMeals, version: 4 }))
+    const result = await previewImport(asFile({ ...onlyFoodsAndMeals, version: 5 }))
     expect(result).toEqual({ success: false, error: 'newer-version' })
   })
 

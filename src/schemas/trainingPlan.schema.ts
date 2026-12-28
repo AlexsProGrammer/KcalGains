@@ -6,8 +6,8 @@ export const TRAINING_PLAN_DAY_KEYS = ['monday', 'tuesday', 'wednesday', 'thursd
 
 export const PlannedSetSchema = z.object({
   id: z.string().min(1),
-  reps: z.number().int().min(0).max(30).default(0),
-  weightKg: z.number().min(0).max(500).default(0),
+  reps: z.number().int().min(0).max(1000).default(0),
+  weightKg: z.number().min(0).max(1000).default(0),
   rpe: z.number().min(1).max(10).optional(),
   note: z.string().optional(),
 })

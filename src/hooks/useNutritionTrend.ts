@@ -4,6 +4,8 @@ import { DEFAULT_APP_SETTINGS } from '@/schemas/settings.schema'
 import { aggregateMealsForDate, getRecentNutritionTrend } from '@/services/nutritionAggregationService'
 import { resolveDailyTargets } from '@/services/targetResolverService'
 import { useToday } from '@/hooks/useToday'
+import { resolveDayContext } from '@/services/plannedDay'
+import { loadActivePlan } from '@/services/trainingPlanService'
 import { addDays } from '@/utils/dates'
 
 export function useNutritionTrend(days = 30) {
@@ -12,6 +14,7 @@ export function useNutritionTrend(days = 30) {
   const dailyLogs = useLiveQuery(() => db.dailyLogs.toArray(), [], [])
   const workouts = useLiveQuery(() => db.workouts.toArray(), [], [])
   const trainingContext = useLiveQuery(() => db.trainingContext.toArray(), [], [])
+  const activePlan = useLiveQuery(() => loadActivePlan(), [], null)
   const profile = useLiveQuery(() => db.profile.toCollection().first(), [], null)
   const settings = useLiveQuery(() => db.settings.get('app-settings') ?? DEFAULT_APP_SETTINGS, [], DEFAULT_APP_SETTINGS)
 
@@ -30,7 +33,7 @@ export function useNutritionTrend(days = 30) {
 
         return range.map((date) => {
           const log = logsMap.get(date)
-          const context = contextMap.get(date)
+          const context = resolveDayContext(contextMap.get(date), activePlan, date)
           const isWorkoutDay = workoutMap.get(date) || Boolean(context && context.sportType !== 'rest')
           const resolved = resolveDailyTargets({
             profile,

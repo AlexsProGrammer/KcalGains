@@ -1,7 +1,7 @@
-import { syncTrainingPlanContexts } from '@/components/train/TrainingPlanGenerator'
 import { db } from '@/db'
 import { getProfile, updateProfile } from '@/db/profileRepository'
 import { getSettings, updateSettings } from '@/db/settingsRepository'
+import { followPlan, writePlan } from '@/services/trainingPlanService'
 import { ProfileSchema } from '@/schemas/profile.schema'
 import { TRAINING_PLAN_DAY_KEYS, TrainingPlanSchema } from '@/schemas/trainingPlan.schema'
 import { WeightEntrySchema } from '@/schemas/weightLog.schema'
@@ -116,8 +116,8 @@ export async function saveOnboarding(form: WizardForm, planTexts: StarterPlanTex
 
     if (form.createPlan) {
       const plan = buildStarterPlan(form.goal, planTexts)
-      await db.trainingPlans.put(plan)
-      await syncTrainingPlanContexts(plan)
+      await writePlan(plan)
+      await followPlan(plan.id)
     }
 
     await updateSettings({ accent: form.accent, onboardingCompleted: true, onboardingDismissed: false })

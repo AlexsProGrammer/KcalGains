@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { seedDatabase, setLocale, skipOnboarding } from './helpers'
 
 const routes = [
-  '/today', '/train', '/progress',
+  '/today', '/train', '/train/plans', '/progress',
   ...['log', 'favorites', 'barcode', 'micros', 'plan', 'balance', 'library'].map((tab) => `/nutrition?tab=${tab}`),
   ...['profile', 'training', 'appearance', 'modules', 'data', 'ai', 'about', 'danger'].map((section) => `/more/${section}`),
 ]

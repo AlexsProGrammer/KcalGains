@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Field, SelectInput } from '@/components/ui/field'
 import { db } from '@/db'
+import { useDayContext } from '@/hooks/useDayContext'
 import { useMealBalancer } from '@/hooks/useMealBalancer'
 import { useMealLogger } from '@/hooks/useMealLogger'
 import { useProfile } from '@/hooks/useProfile'
@@ -43,11 +44,7 @@ export function BalancerContainer() {
   const targetSource = resolveDailyTargets({ profile, settings, recentWeightKg: profile?.weightKg }).source
   const foodMap = new Map(foods.map((food) => [food.id, food]))
   const today = useToday()
-  const todayContext = useLiveQuery(
-    () => db.trainingContext.where('date').equals(today).first(),
-    [today],
-    null,
-  )
+  const todayContext = useDayContext(today)?.context
   const activeTrainingMode = useMemo(() => {
     if (!todayContext) return appSettings.trainingModes[0] ?? null
     return appSettings.trainingModes.find((mode) => mode.sportType === todayContext.sportType) ?? {

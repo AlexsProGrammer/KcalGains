@@ -10,7 +10,7 @@ import { TdeeCalculationResultSchema } from '@/schemas/tdee.schema'
 import { PromptContextSchema } from '@/schemas/aiPrompt.schema'
 import { AiMealItemSchema, AiMealResponseSchema } from '@/schemas/aiResponse.schema'
 import { TrainingDayContextSchema } from '@/schemas/trainingContext.schema'
-import { TrainingPlanSchema } from '@/schemas/trainingPlan.schema'
+import { PlannedExerciseSchema, PlannedSetSchema, TrainingPlanDaySchema, TrainingPlanSchema } from '@/schemas/trainingPlan.schema'
 
 export type Food = z.infer<typeof FoodSchema>
 export type Micronutrients = z.infer<typeof MicronutrientSchema>
@@ -45,3 +45,7 @@ export type WeightEntry = z.infer<typeof WeightEntrySchema>
 export type TdeeCalculationResult = z.infer<typeof TdeeCalculationResultSchema>
 export type TrainingDayContext = z.infer<typeof TrainingDayContextSchema>
 export type TrainingPlan = z.infer<typeof TrainingPlanSchema>
+
+export type TrainingPlanDay = z.infer<typeof TrainingPlanDaySchema>
+export type PlannedExercise = z.infer<typeof PlannedExerciseSchema>
+export type PlannedSet = z.infer<typeof PlannedSetSchema>

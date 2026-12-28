@@ -2,7 +2,7 @@ import Dexie from 'dexie'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FitnessTrackerDB } from '@/db/schema'
 
-async function seedVersion13(plans: object[], contexts: object[]) {
+async function seedVersion13(plans: object[], contexts: object[], settings: object[] = []) {
   const old = new Dexie('KcalGains')
   old.version(13).stores({
     foods: 'id, name, brand, barcode, isCustom, createdAt',
@@ -18,6 +18,7 @@ async function seedVersion13(plans: object[], contexts: object[]) {
   })
   await old.table('trainingPlans').bulkAdd(plans)
   await old.table('trainingContext').bulkAdd(contexts)
+  await old.table('settings').bulkAdd(settings)
   old.close()
 }
 
@@ -67,6 +68,27 @@ describe('version 14: repair shifted plan dates', () => {
     const dates = await db.trainingContext.orderBy('date').toArray()
     db.close()
 
-    expect(dates.map((entry) => entry.date)).toEqual(['2026-12-22', '2026-12-23', '2026-12-25'])
+    // Version 16 also removes today's copied plan day.
+    expect(dates.map((entry) => entry.date)).toEqual(['2026-12-22', '2026-12-25'])
+  })
+})
+
+describe('version 16: follow one plan', () => {
+  afterEach(async () => {
+    await Dexie.delete('KcalGains')
+  })
+
+  it('follows the only plan', async () => {
+    await seedVersion13([{ id: 'only' }], [], [{ id: 'app-settings' }])
+    const db = new FitnessTrackerDB()
+    expect((await db.settings.get('app-settings'))?.activePlanId).toBe('only')
+    db.close()
+  })
+
+  it('asks when there is more than one plan', async () => {
+    await seedVersion13([{ id: 'a' }, { id: 'b' }], [])
+    const db = new FitnessTrackerDB()
+    expect((await db.settings.get('app-settings'))?.activePlanId).toBeUndefined()
+    db.close()
   })
 })

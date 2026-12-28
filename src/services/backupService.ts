@@ -2,6 +2,7 @@ import type { Table } from 'dexie'
 import { z } from 'zod'
 import { db } from '@/db'
 import { addSplitAllergens, hasUnclearBasis, mergeFoodNotice, repairFood } from '@/db/foodDataRepair'
+import { isCopiedPlanDay } from '@/db/migrations'
 import { getSettings, updateSettings } from '@/db/settingsRepository'
 import type { FoodNotice } from '@/schemas/settings.schema'
 import {
@@ -12,9 +13,11 @@ import {
 } from '@/services/backupTables'
 import { toDateKey } from '@/utils/dates'
 
-export const BACKUP_VERSION = 3
+export const BACKUP_VERSION = 4
 /** Older files hold food data that needs the same repair as the database upgrade. */
 const FIRST_VERSION_WITH_ALLERGEN_STATUS = 3
+/** Older files hold plan days copied into `trainingContext`, which would override the plan. */
+const FIRST_VERSION_WITH_CALCULATED_PLAN_DAYS = 4
 
 export type { BackupTableName }
 export type BackupSectionName = BackupTableName | 'local'
@@ -300,7 +303,10 @@ export async function previewImport(file: File): Promise<PreviewResult> {
   }
 
   for (const { name, table, schema } of BACKUP_TABLES) {
-    const incoming = source[name]
+    let incoming = source[name]
+    if (name === 'trainingContext' && source.version < FIRST_VERSION_WITH_CALCULATED_PLAN_DAYS) {
+      incoming = incoming?.filter((entry) => !(isObject(entry) && isCopiedPlanDay(entry)))
+    }
     const records: Row[] = []
     const skippedIds = (source.invalidRecords ?? []).filter((entry) => entry.table === name).map((entry) => entry.id)
     let skipped = skippedIds.length

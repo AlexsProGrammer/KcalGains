@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.7.9 – 2026-12-28
+
+### Fixed
+- A training plan with a value out of range no longer stops the Train page from opening. It is listed as "Needs repair" with "Repair" and "Delete".
+- Plans accept up to 1,000 reps and 1,000 kg, and say at the field what is wrong.
+- Only the plan you follow affects your training days. Before, the last saved plan won.
+- All weeks of a repeating plan count, not only the first, and changing a plan also changes days you had not picked by hand.
+- Editing a recent workout or a history entry no longer removes its exercises.
+
+### Added
+- "Follow this plan". With several plans, the app asks once which one you follow.
+- "Today's session" shows the planned day with one "Start" button. Finishing that workout ticks the day for this week; deleting it opens the day again.
+- "This week" shows seven days. Tap one to start it, "Log as done" or tick it without logging.
+- "Back to plan" after picking another mode for today.
+- "Repeat" or "Choose a new plan" when a plan has ended.
+- Leaving a plan with changes asks whether to save, discard or keep editing.
+
+### Changed
+- Plans are edited on their own page, "Manage plans". They are saved only with "Save".
+- The 3× and 5× plans are templates under "New profile" and are no longer created automatically.
+- Ticks belong to one week. Ticks made before this version are not shown any more.
+- Past training days are stored when you change, replace or restart the plan you follow, so past targets stay the same.
+- One-time update (database version 16): plan days copied for today and later are removed, and a single plan is followed automatically.
+- New backup format (version 4). Older app versions cannot read new backups.
+
 ## 0.7.8 – 2026-12-27
 
 ### Fixed

@@ -142,6 +142,8 @@ export const AppSettingsSchema = z.object({
   onboardingCompleted: z.boolean().default(false),
   onboardingDismissed: z.boolean().default(false),
   foodNotice: FoodNoticeSchema.optional(),
+  /** The plan the user follows. `null` means none; missing means not asked yet. */
+  activePlanId: z.string().nullable().optional(),
   trainingModes: z.array(TrainingModePresetSchema).default(DEFAULT_TRAINING_MODES),
   updatedAt: z.coerce.date().default(() => new Date()),
 })

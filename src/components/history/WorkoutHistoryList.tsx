@@ -57,8 +57,8 @@ export function WorkoutHistoryList({ viewMode }: WorkoutHistoryListProps) {
   }
 
   async function updateWorkout(workout: Workout, patch: Partial<Workout>) {
-    const next = WorkoutSchema.parse({ ...workout, ...patch })
-    await db.workouts.put(next)
+    // `update`, not `put`: a logged workout has fields that `WorkoutSchema` would drop.
+    await db.workouts.update(workout.id, patch)
     showToast('Workout updated.')
   }
 

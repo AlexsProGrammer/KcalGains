@@ -6,6 +6,7 @@ import { OnboardingPage } from '@/components/onboarding/OnboardingPage'
 import { TodayPage } from '@/components/today/TodayPage'
 import { NutritionPage } from '@/components/nutrition/NutritionPage'
 import { TrainPage } from '@/components/train/TrainPage'
+import { PlansPage } from '@/components/train/PlansPage'
 import { ProgressPage } from '@/components/progress/ProgressPage'
 import { Button } from '@/components/ui/button'
 
@@ -57,6 +58,7 @@ export function AppRoutes() {
         <Route path="/today" element={<RoutePage element={<TodayPage />} />} />
         <Route path="/nutrition" element={<RoutePage element={<NutritionPage />} />} />
         <Route path="/train" element={<RoutePage element={<TrainPage />} />} />
+<Route path="/train/plans" element={<RoutePage element={<PlansPage />} />} />
         <Route path="/progress" element={<RoutePage element={<ProgressPage />} />} />
         <Route path="/more" element={<Navigate to="/more/profile" replace />} />
         <Route path="/more/:section" element={<RoutePage element={<MorePage />} />} />
