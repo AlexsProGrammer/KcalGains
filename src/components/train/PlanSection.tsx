@@ -117,7 +117,7 @@ export function PlanSection() {
   return (
     <>
       {broken.length > 0 ? (
-        <p className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-ink-hi">
+        <p className="rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm text-ink-hi">
           {t.train.needsRepair} <Link to="/train/plans" className={linkStyles}>{t.train.managePlans}</Link>
         </p>
       ) : null}

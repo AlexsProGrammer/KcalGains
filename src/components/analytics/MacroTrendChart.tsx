@@ -20,7 +20,7 @@ export function MacroTrendChart({ days = 30 }: MacroTrendChartProps) {
       <Card>
         <CardHeader title={title} />
         <CardContent>
-          <div className="py-16 text-center text-sm text-slate-500">{t.progress.macroEmpty}</div>
+          <div className="py-16 text-center text-sm text-ink-low">{t.progress.macroEmpty}</div>
         </CardContent>
       </Card>
     )

@@ -57,7 +57,7 @@ export function FoodManagement() {
             isRemoteSearching={search.isRemoteSearching}
           />
           {search.hidden.length > 0 ? (
-            <p className="mt-3 text-xs text-slate-500">
+            <p className="mt-3 text-xs text-ink-low">
               {hiddenSummary(t, locale, search.hidden)}{' '}
               <button type="button" className="font-semibold text-accent-text underline underline-offset-4" onClick={() => search.setShowHidden(!search.showHidden)}>
                 {search.showHidden ? t.food.hideAgain : t.food.showAnyway}
@@ -65,11 +65,11 @@ export function FoodManagement() {
             </p>
           ) : null}
           <div className="mt-4 max-h-[28rem] overflow-y-auto">
-            {search.isSearching ? <p className="py-4 text-sm text-slate-500">{t.common.searchingLocal}</p> : <FoodSearchResults foods={search.foods} emptyMessage={t.food.noResults} onSelect={setSelectedFood} onDelete={handleDeleteFood} onLog={logFood} />}
+            {search.isSearching ? <p className="py-4 text-sm text-ink-low">{t.common.searchingLocal}</p> : <FoodSearchResults foods={search.foods} emptyMessage={t.food.noResults} onSelect={setSelectedFood} onDelete={handleDeleteFood} onLog={logFood} />}
           </div>
           {remoteMessage ? <Alert className="mt-4" variant="warning">{remoteMessage}</Alert> : null}
-          {search.remoteResults.length > 0 ? <div className="mt-4"><p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">{t.food.resultsTitle}</p><FoodSearchResults foods={search.remoteResults} onSelect={setSelectedFood} onCache={(food) => void cacheRemoteFood(food)} onLog={logFood} /></div> : null}
-          <div className="mt-5 border-t border-slate-800 pt-4">
+          {search.remoteResults.length > 0 ? <div className="mt-4"><p className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-low">{t.food.resultsTitle}</p><FoodSearchResults foods={search.remoteResults} onSelect={setSelectedFood} onCache={(food) => void cacheRemoteFood(food)} onLog={logFood} /></div> : null}
+          <div className="mt-5 border-t border-line pt-4">
             {!isCreating ? <button type="button" className="text-sm font-semibold text-accent-text hover:text-accent" onClick={() => setIsCreating(true)}>+ {t.common.addCustomFood}</button> : <CustomFoodForm onSaved={(food) => { setIsCreating(false); setSelectedFood(food); notify(t.food.saved, food) }} onCancel={() => setIsCreating(false)} />}
           </div>
         </CardContent>

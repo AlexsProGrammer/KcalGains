@@ -55,7 +55,8 @@ function AboutCard() {
               href="https://github.com/AlexsProgrammer/KcalGains"
               target="_blank"
               rel="noreferrer"
-              className="p-2 hover:bg-white/10 rounded-full transition-colors focus:outline-none focus:bg-white/10"
+              aria-label={t.more.github}
+              className="p-2 hover:bg-surface-2 rounded-full transition-colors focus:outline-none focus:bg-surface-2"
             >
               <Github size={20} />
               </a>

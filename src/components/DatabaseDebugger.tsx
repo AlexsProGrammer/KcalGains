@@ -146,20 +146,20 @@ export function DatabaseDebugger() {
         </div>
 
         <div className="mt-5">
-          <label className="text-xs font-semibold uppercase tracking-wide text-slate-500" htmlFor="debug-food-search">
+          <label className="text-xs font-semibold uppercase tracking-wide text-ink-low" htmlFor="debug-food-search">
             Search local foods
           </label>
           <div className="relative mt-2">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" aria-hidden="true" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-low" aria-hidden="true" />
             <input
               id="debug-food-search"
               value={searchQuery}
               onChange={(event) => setSearchQuery(event.target.value)}
               placeholder="Try hafer, quark, or chicken"
-              className="min-h-10 w-full rounded-md border border-slate-700 bg-slate-950/70 pl-10 pr-3 text-sm text-slate-100 outline-none placeholder:text-slate-600 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-400/20"
+              className="min-h-10 w-full rounded-md border border-line bg-surface-0/70 pl-10 pr-3 text-sm text-ink-hi outline-none placeholder:text-ink-low focus:border-accent focus:ring-2 focus:ring-accent/20"
             />
           </div>
-          <div className="mt-2 text-xs text-slate-500">
+          <div className="mt-2 text-xs text-ink-low">
             {isSearching ? 'Searching...' : isSearchReady ? `${searchResults.length} match${searchResults.length === 1 ? '' : 'es'}` : 'Loading local index...'}
           </div>
           <div className="mt-3 flex flex-wrap items-center gap-3">
@@ -173,32 +173,32 @@ export function DatabaseDebugger() {
               <CloudDownload className="mr-2 h-4 w-4" aria-hidden="true" />
               {isRemoteSearching ? 'Searching Open Food Facts...' : 'Search Open Food Facts'}
             </Button>
-            {remoteStatus ? <span className="text-xs text-amber-300">{remoteStatus}</span> : null}
+            {remoteStatus ? <span className="text-xs text-warning">{remoteStatus}</span> : null}
           </div>
           {searchQuery.trim() && searchResults.length > 0 ? (
-            <ul className="mt-3 divide-y divide-slate-800 rounded-md border border-slate-800">
+            <ul className="mt-3 divide-y divide-line rounded-md border border-line">
               {searchResults.slice(0, 8).map((result) => (
                 <li key={result.id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
-                  <span className="min-w-0 truncate text-slate-200">
-                    {result.name}{result.brand ? <span className="text-slate-500"> · {result.brand}</span> : null}
+                  <span className="min-w-0 truncate text-ink-hi">
+                    {result.name}{result.brand ? <span className="text-ink-low"> · {result.brand}</span> : null}
                   </span>
-                  <span className="shrink-0 text-xs text-slate-500">
+                  <span className="shrink-0 text-xs text-ink-low">
                     {result.calories} kcal · P {result.protein} · score {result.score.toFixed(2)}
                   </span>
                 </li>
               ))}
             </ul>
           ) : searchQuery.trim() && !isSearching ? (
-            <p className="mt-3 text-sm text-slate-600">No local foods matched that query.</p>
+            <p className="mt-3 text-sm text-ink-low">No local foods matched that query.</p>
           ) : null}
           {remoteResults.length > 0 ? (
             <div className="mt-4">
-              <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Open Food Facts results</h3>
-              <ul className="mt-2 divide-y divide-slate-800 rounded-md border border-slate-800">
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-low">Open Food Facts results</h3>
+              <ul className="mt-2 divide-y divide-line rounded-md border border-line">
                 {remoteResults.slice(0, 8).map((food) => (
                   <li key={food.id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
-                    <span className="min-w-0 truncate text-slate-200">
-                      {food.name}{food.brand ? <span className="text-slate-500"> · {food.brand}</span> : null}
+                    <span className="min-w-0 truncate text-ink-hi">
+                      {food.name}{food.brand ? <span className="text-ink-low"> · {food.brand}</span> : null}
                     </span>
                     <Button type="button" size="sm" onClick={() => void cacheRemoteFood(food).then(() => setMessage(`Cached ${food.name} locally.`))}>
                       Cache locally
@@ -212,26 +212,26 @@ export function DatabaseDebugger() {
 
         <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-5">
           {Object.entries(counts).map(([table, count]) => (
-            <div key={table} className="rounded-md border border-slate-800 bg-slate-950/60 px-3 py-2">
-              <p className="text-xs uppercase tracking-wide text-slate-500">{table}</p>
-              <p className="mt-1 text-xl font-semibold text-slate-100">{count}</p>
+            <div key={table} className="rounded-md border border-line bg-surface-0/60 px-3 py-2">
+              <p className="text-xs uppercase tracking-wide text-ink-low">{table}</p>
+              <p className="mt-1 text-xl font-semibold text-ink-hi">{count}</p>
             </div>
           ))}
         </div>
 
         <div className="mt-5 grid gap-4 sm:grid-cols-2">
           <div>
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Live foods</h3>
-            <ul className="mt-2 space-y-1 text-sm text-slate-300">
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-low">Live foods</h3>
+            <ul className="mt-2 space-y-1 text-sm text-ink-mid">
               {liveData?.foods.map((food) => <li key={food.id}>{food.name}</li>)}
-              {liveData?.foods.length === 0 ? <li className="text-slate-600">No foods yet</li> : null}
+              {liveData?.foods.length === 0 ? <li className="text-ink-low">No foods yet</li> : null}
             </ul>
           </div>
           <div>
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Live meals</h3>
-            <ul className="mt-2 space-y-1 text-sm text-slate-300">
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-low">Live meals</h3>
+            <ul className="mt-2 space-y-1 text-sm text-ink-mid">
               {liveData?.meals.map((meal) => <li key={meal.id}>{meal.date} · {meal.mealType}</li>)}
-              {liveData?.meals.length === 0 ? <li className="text-slate-600">No meals yet</li> : null}
+              {liveData?.meals.length === 0 ? <li className="text-ink-low">No meals yet</li> : null}
             </ul>
           </div>
         </div>

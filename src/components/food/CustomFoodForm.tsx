@@ -215,50 +215,50 @@ export function CustomFoodForm({ initialFood, onSaved, onCancel, onDirtyChange, 
       <div className="grid gap-3 sm:grid-cols-2">
         {fields.map(([field, label, type]) => (
           <label key={field} className={field === 'name' || field === 'brand' ? 'sm:col-span-2' : ''}>
-            <span className="mb-1 block text-xs font-medium text-slate-400">{label}</span>
+            <span className="mb-1 block text-xs font-medium text-ink-mid">{label}</span>
             {type === 'number' ? (
               <DecimalTextInput required={field === 'name'} aria-invalid={Boolean(fieldErrors[field])} value={String(values[field])} onText={(text) => updateField(field, text)} />
             ) : (
-              <input required={field === 'name'} aria-invalid={Boolean(fieldErrors[field])} value={String(values[field])} onChange={(event) => updateField(field, event.target.value)} className="min-h-9 w-full rounded-md border border-slate-700 bg-slate-950 px-3 text-sm text-slate-100 outline-none focus:border-emerald-400" />
+              <input required={field === 'name'} aria-invalid={Boolean(fieldErrors[field])} value={String(values[field])} onChange={(event) => updateField(field, event.target.value)} className="min-h-9 w-full rounded-md border border-line bg-surface-0 px-3 text-sm text-ink-hi outline-none focus:border-accent" />
             )}
-            {fieldErrors[field] ? <span role="alert" className="mt-1 block text-xs text-rose-300">{fieldErrors[field]}</span> : null}
+            {fieldErrors[field] ? <span role="alert" className="mt-1 block text-xs text-danger">{fieldErrors[field]}</span> : null}
           </label>
         ))}
-        <label className="flex items-center gap-2 text-xs text-slate-300 sm:col-span-2">
-          <input type="checkbox" checked={values.perServing} onChange={(event) => setValues((current) => ({ ...current, perServing: event.target.checked }))} className="h-4 w-4 accent-emerald-400" />
+        <label className="flex items-center gap-2 text-xs text-ink-mid sm:col-span-2">
+          <input type="checkbox" checked={values.perServing} onChange={(event) => setValues((current) => ({ ...current, perServing: event.target.checked }))} className="h-4 w-4 accent-accent" />
           {t.food.enterPerServing}
         </label>
       </div>
-      <div className="space-y-3 rounded-md border border-slate-700 bg-slate-950/40 p-3">
+      <div className="space-y-3 rounded-md border border-line bg-surface-0/40 p-3">
         <div className="grid gap-2 sm:grid-cols-2">
           {metadataFields.map(([field, label, type]) => (
             <label key={field} className={field === 'notes' ? 'sm:col-span-2' : ''}>
-              <span className="mb-1 block text-xs font-medium text-slate-400">{label}</span>
+              <span className="mb-1 block text-xs font-medium text-ink-mid">{label}</span>
               {type === 'number' ? (
               <DecimalTextInput value={String(values[field])} onText={(text) => updateField(field, text)} />
             ) : (
-              <input value={String(values[field])} onChange={(event) => updateField(field, event.target.value)} className="min-h-9 w-full rounded-md border border-slate-700 bg-slate-950 px-3 text-sm text-slate-100 outline-none focus:border-emerald-400" />
+              <input value={String(values[field])} onChange={(event) => updateField(field, event.target.value)} className="min-h-9 w-full rounded-md border border-line bg-surface-0 px-3 text-sm text-ink-hi outline-none focus:border-accent" />
             )}
             </label>
           ))}
         </div>
         <div>
-          <span className="mb-2 block text-xs font-medium text-slate-400">{t.food.allergens}</span>
+          <span className="mb-2 block text-xs font-medium text-ink-mid">{t.food.allergens}</span>
           <div className="flex flex-wrap gap-2">
             {ALLERGEN_TAGS.map((tag) => (
-              <button key={tag} type="button" onClick={() => toggleAllergen(tag)} className={`rounded-full border px-2.5 py-1 text-xs font-medium transition ${values.allergenTags.includes(tag) ? 'border-emerald-400 bg-emerald-500/10 text-emerald-300' : 'border-slate-700 bg-slate-900 text-slate-300'}`}>
+              <button key={tag} type="button" onClick={() => toggleAllergen(tag)} className={`rounded-full border px-2.5 py-1 text-xs font-medium transition ${values.allergenTags.includes(tag) ? 'border-accent bg-accent/10 text-accent-text' : 'border-line bg-surface-1 text-ink-mid'}`}>
                 {t.allergen[tag]}
               </button>
             ))}
           </div>
-          <label className="mt-3 flex items-start gap-2 text-xs text-slate-300">
-            <input type="checkbox" checked={values.allergensChecked} onChange={(event) => setValues((current) => ({ ...current, allergensChecked: event.target.checked }))} className="mt-0.5 h-4 w-4 accent-emerald-400" />
+          <label className="mt-3 flex items-start gap-2 text-xs text-ink-mid">
+            <input type="checkbox" checked={values.allergensChecked} onChange={(event) => setValues((current) => ({ ...current, allergensChecked: event.target.checked }))} className="mt-0.5 h-4 w-4 accent-accent" />
             {t.food.allergensChecked}
           </label>
         </div>
       </div>
-      <div className="rounded-md border border-slate-700 bg-slate-950/40 p-2">
-        <button type="button" onClick={() => setIsAdvancedOpen((current) => !current)} className="flex w-full items-center justify-between text-left text-sm font-medium text-slate-200">
+      <div className="rounded-md border border-line bg-surface-0/40 p-2">
+        <button type="button" onClick={() => setIsAdvancedOpen((current) => !current)} className="flex w-full items-center justify-between text-left text-sm font-medium text-ink-hi">
           <span>{t.food.advancedNutrients}</span>
           <span>{isAdvancedOpen ? '−' : '+'}</span>
         </button>
@@ -266,14 +266,14 @@ export function CustomFoodForm({ initialFood, onSaved, onCancel, onDirtyChange, 
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             {micronutrientFields.map(([field, unit]) => (
               <label key={field}>
-                <span className="mb-1 block text-xs font-medium text-slate-400">{t.micro[field]} ({unit})</span>
+                <span className="mb-1 block text-xs font-medium text-ink-mid">{t.micro[field]} ({unit})</span>
                 <DecimalTextInput value={values[field]} onText={(text) => updateField(field, text)} />
               </label>
             ))}
           </div>
         ) : null}
       </div>
-      {caloriesMismatch ? <p className="text-xs text-amber-300">{t.food.macroHint.replace('{calories}', format.energy(macroCalories))}</p> : null}
+      {caloriesMismatch ? <p className="text-xs text-warning">{t.food.macroHint.replace('{calories}', format.energy(macroCalories))}</p> : null}
       {error ? <Alert variant="error">{error}</Alert> : null}
       <div className={stickyActions ? 'sticky -bottom-4 -mx-4 -mb-4 flex gap-2 border-t border-line bg-surface-1 px-4 py-3 sm:-mx-5 sm:px-5' : 'flex gap-2'}>
         <Button type="submit">{initialFood ? t.food.saveChanges : t.food.addToLocalLibrary}</Button>

@@ -52,10 +52,10 @@ export function PromptGeneratorModal({ open, onClose }: Props) {
                 value={generator.sourceText}
                 onChange={(event) => generator.setSourceText(event.target.value)}
                 placeholder={t.ai.trackedExample}
-                className="min-h-32 w-full rounded-md border border-slate-700 bg-slate-950 p-3 text-xs text-slate-100 outline-none focus:border-emerald-400"
+                className="min-h-32 w-full rounded-md border border-line bg-surface-0 p-3 text-xs text-ink-hi outline-none focus:border-accent"
               />
             </Field>
-            <p className="mt-2 text-xs text-slate-500">
+            <p className="mt-2 text-xs text-ink-low">
               {t.more.jsonToFileHint}
             </p>
           </div>

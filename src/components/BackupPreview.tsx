@@ -47,12 +47,12 @@ export function BackupPreview({ preview, mode, selection, disabled, onImport, on
 
   return (
     <section className="mt-4 rounded-md border border-accent/30 bg-accent/5 p-4" aria-label={t.more.previewTitle}>
-      <h3 className="text-sm font-semibold text-slate-100">{t.more.previewTitle}</h3>
-      <dl className="mt-2 divide-y divide-slate-800 text-sm">
+      <h3 className="text-sm font-semibold text-ink-hi">{t.more.previewTitle}</h3>
+      <dl className="mt-2 divide-y divide-line text-sm">
         {BACKUP_SECTIONS.map((name) => (
           <div key={name} className="flex flex-wrap justify-between gap-x-4 py-1.5">
-            <dt className="text-slate-300">{labels[name]}</dt>
-            <dd className={affected.includes(name) ? 'text-slate-100' : 'text-slate-500'}>{describe(name)}</dd>
+            <dt className="text-ink-mid">{labels[name]}</dt>
+            <dd className={affected.includes(name) ? 'text-ink-hi' : 'text-ink-low'}>{describe(name)}</dd>
           </div>
         ))}
       </dl>

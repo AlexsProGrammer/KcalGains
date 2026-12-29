@@ -185,7 +185,7 @@ export function OnboardingPage({ modalMode = false }: { modalMode?: boolean }) {
             </SelectInput>
           </Field>
           <Field label={text.targetRate.replace('{rate}', format.signed(Number(form.goalRate)))}>
-            <input type="range" min="-1.5" max="1.5" step="0.05" value={form.goalRate} onChange={(event) => update('goalRate', event.target.value)} className="mt-1 w-full accent-emerald-500" />
+            <input type="range" min="-1.5" max="1.5" step="0.05" value={form.goalRate} onChange={(event) => update('goalRate', event.target.value)} className="mt-1 w-full accent-accent" />
           </Field>
         </div>
       ),
@@ -212,7 +212,7 @@ export function OnboardingPage({ modalMode = false }: { modalMode?: boolean }) {
                     type="checkbox"
                     checked={form.allergens.includes(value)}
                     onChange={() => update('allergens', form.allergens.includes(value) ? form.allergens.filter((item) => item !== value) : [...form.allergens, value])}
-                    className="h-4 w-4 accent-emerald-500"
+                    className="h-4 w-4 accent-accent"
                   />
                   <span>{t.allergen[value]}</span>
                 </label>
@@ -258,7 +258,7 @@ export function OnboardingPage({ modalMode = false }: { modalMode?: boolean }) {
                     onClick={() => update('accent', option.value as AccentName)}
                     className={`flex items-center gap-2 rounded-xl border px-2 py-2 text-left transition-colors ${active ? 'border-accent/40 bg-accent/12 text-accent-text' : 'border-line bg-surface-0 text-ink-mid hover:bg-surface-1'}`}
                   >
-                    <span className="h-4 w-4 rounded-full border border-white/20" style={{ backgroundColor: option.swatch }} />
+                    <span className="h-4 w-4 rounded-full border border-line-strong" style={{ backgroundColor: option.swatch }} />
                     <span className="text-[11px] font-medium">{getLabels(t).accent[option.value]}</span>
                   </button>
                 )
@@ -267,7 +267,7 @@ export function OnboardingPage({ modalMode = false }: { modalMode?: boolean }) {
           </div>
 
           <label className="flex items-start gap-3 rounded-md border border-line bg-surface-0 p-3 text-sm text-ink-hi">
-            <input type="checkbox" checked={form.createPlan} onChange={(event) => update('createPlan', event.target.checked)} className="mt-0.5 h-4 w-4 accent-emerald-500" />
+            <input type="checkbox" checked={form.createPlan} onChange={(event) => update('createPlan', event.target.checked)} className="mt-0.5 h-4 w-4 accent-accent" />
             <span>
               <span className="block font-medium">{text.createPlan}</span>
               <span className="block text-xs text-ink-low">{text.createPlanHint}</span>

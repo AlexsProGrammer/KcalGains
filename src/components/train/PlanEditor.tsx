@@ -86,7 +86,7 @@ export function PlanEditor({ plan, isEditing, errors, exercises, onChange }: Pro
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-sm font-medium text-ink-hi">{exercise.name}</span>
                   {isEditing ? (
-                    <button type="button" className="text-ink-low hover:text-rose-300" aria-label={t.train.remove.replace('{name}', exercise.name)} onClick={() => updateDay(day.id, (current) => ({ ...current, exercises: current.exercises.filter((entry) => entry.id !== exercise.id) }))}>
+                    <button type="button" className="text-ink-low hover:text-danger" aria-label={t.train.remove.replace('{name}', exercise.name)} onClick={() => updateDay(day.id, (current) => ({ ...current, exercises: current.exercises.filter((entry) => entry.id !== exercise.id) }))}>
                       <Trash2 className="h-4 w-4" />
                     </button>
                   ) : null}
@@ -113,7 +113,7 @@ export function PlanEditor({ plan, isEditing, errors, exercises, onChange }: Pro
                             <TextInput type="number" inputMode="numeric" min="0" value={set.reps} aria-label={`${exercise.name} ${number}: ${t.train.repsHeader}`} aria-invalid={Boolean(errors[`${path}.reps`])} className="px-2 text-xs" onChange={(event) => updateSet(day.id, exercise.id, set.id, { reps: Number(event.target.value || 0) })} />
                             <DecimalInput value={set.weightKg} aria-label={`${exercise.name} ${number}: ${t.train.kgHeader}`} aria-invalid={Boolean(errors[`${path}.weightKg`])} className="px-2 text-xs" onValue={(weightKg) => updateSet(day.id, exercise.id, set.id, { weightKg: weightKg || 0 })} />
                             <DecimalInput value={set.rpe} aria-label={`${exercise.name} ${number}: ${t.train.rpeHeader}`} aria-invalid={Boolean(errors[`${path}.rpe`])} className="px-2 text-xs" onValue={(rpe) => updateSet(day.id, exercise.id, set.id, { rpe: Number.isNaN(rpe) ? undefined : rpe })} />
-                            <button type="button" className="text-ink-low hover:text-rose-300" aria-label={t.train.removeSet} onClick={() => updateExercise(day.id, exercise.id, (current) => ({ ...current, sets: current.sets.filter((entry) => entry.id !== set.id) }))}>
+                            <button type="button" className="text-ink-low hover:text-danger" aria-label={t.train.removeSet} onClick={() => updateExercise(day.id, exercise.id, (current) => ({ ...current, sets: current.sets.filter((entry) => entry.id !== set.id) }))}>
                               <Trash2 className="h-4 w-4" />
                             </button>
                           </>

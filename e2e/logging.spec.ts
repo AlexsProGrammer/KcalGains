@@ -78,7 +78,7 @@ test('a meal for yesterday is added, edited and deleted from Today', async ({ pa
   // The day stays selected on Nutrition.
   await page.getByRole('link', { name: 'Nutrition' }).filter({ visible: true }).click()
   await expect(page.getByTestId('selected-day')).not.toContainText('Today')
-  await page.getByRole('link', { name: 'Today' }).filter({ visible: true }).click()
+  await page.getByRole('link', { name: 'Today', exact: true }).filter({ visible: true }).click()
 
   await page.getByRole('button', { name: /^Edit .+ meal$/ }).click()
   const dialog = page.getByRole('dialog')

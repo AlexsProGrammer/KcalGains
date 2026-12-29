@@ -210,7 +210,7 @@ export function ProfileGoalForm() {
                       type="checkbox"
                       checked={allergens.includes(option)}
                       onChange={() => setAllergens((current) => (current.includes(option) ? current.filter((item) => item !== option) : [...current, option]))}
-                      className="h-4 w-4 accent-emerald-500"
+                      className="h-4 w-4 accent-accent"
                     />
                     <span>{t.allergen[option]}</span>
                   </label>

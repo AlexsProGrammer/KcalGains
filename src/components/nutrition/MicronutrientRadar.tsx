@@ -94,7 +94,7 @@ export function MicronutrientRadar({ meals, offsets }: MicronutrientRadarProps) 
             <p className="mt-1 text-xl font-semibold text-ink-hi">{averageProgress === null ? '–' : `${format.energy(averageProgress)}%`}</p>
           </div>
           <div className="flex items-center gap-2 rounded-full border border-line bg-surface-1 px-2 py-1 text-xs text-ink-mid">
-            {averageProgress !== null && averageProgress >= 80 ? <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" /> : <AlertTriangle className="h-3.5 w-3.5 text-amber-400" />}
+            {averageProgress !== null && averageProgress >= 80 ? <ShieldCheck className="h-3.5 w-3.5 text-success" /> : <AlertTriangle className="h-3.5 w-3.5 text-warning" />}
             {averageProgress === null ? t.nutrition.notEnoughData : averageProgress >= 80 ? t.nutrition.strongCoverage : t.nutrition.needsFewGaps}
           </div>
         </div>
@@ -106,8 +106,8 @@ export function MicronutrientRadar({ meals, offsets }: MicronutrientRadarProps) 
                 <span className="font-medium text-ink-hi">{item.label}</span>
                 <span className="num text-ink-mid">{format.macro(item.value)} / {format.macro(item.target)} {item.unit}</span>
               </div>
-              <div className="h-2 w-full overflow-hidden rounded-full bg-slate-800">
-                <div className="h-full rounded-full bg-gradient-to-r from-emerald-400 via-sky-400 to-cyan-300" style={{ width: `${Math.min(100, item.percent)}%` }} />
+              <div className="h-2 w-full overflow-hidden rounded-full bg-surface-2">
+                <div className="h-full rounded-full bg-accent-fill" style={{ width: `${Math.min(100, item.percent)}%` }} />
               </div>
               {coverageNote(item.coverage) ? <p className="mt-1 text-[11px] text-ink-low">{coverageNote(item.coverage)}</p> : null}
             </div>

@@ -1,8 +1,8 @@
 import { getLabels, labelOf, presetText } from '@/i18n/labels'
 import { useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Home, UtensilsCrossed, Dumbbell, TrendingUp, MoreHorizontal, Plus, Github } from 'lucide-react'
-import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import { Home, UtensilsCrossed, Dumbbell, TrendingUp, MoreHorizontal, Plus } from 'lucide-react'
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { FoodDataNotice } from '@/components/food/FoodDataNotice'
 import { OnboardingPage } from '@/components/onboarding/OnboardingPage'
@@ -10,6 +10,7 @@ import { clsx } from 'clsx'
 import { FloatingContext } from '@/components/app-shell/FloatingArea'
 import { QuickActionSheet } from '@/components/app-shell/QuickActionSheet'
 import { SelectedDayProvider } from '@/components/app-shell/SelectedDay'
+import { StorageWarning } from '@/components/app-shell/StorageWarning'
 import { LogActionsProvider } from '@/components/log/LogActions'
 import { useDialogOpen } from '@/components/ui/dialog'
 import { Toaster } from '@/components/ui/toast'
@@ -153,32 +154,19 @@ export function AppShell() {
                   <h2 className="text-lg font-semibold text-ink-hi">{currentTitle}</h2>
                 </div>
 
-                <div className="flex items-center gap-3">
-                  <div className="flex items-center gap-4">
-                    <a
-                    href="https://github.com/AlexsProgrammer/KcalGains"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="p-2 hover:bg-white/10 rounded-full transition-colors focus:outline-none focus:bg-white/10"
-                  >
-                    <Github size={20} />
-                    </a>
-                  </div>
-
-                  <div className="rounded-xl border border-line bg-surface-1 px-3 py-2 text-center shadow-sm">
-                    <div className="text-[9px] uppercase tracking-[0.16em] text-ink-low">{t.common.today}</div>
-                    <div className="mt-1 text-sm font-medium text-ink-hi">{trainingModeLabel}</div>
-                  </div>
-                </div>
+                <Link
+                  to="/train"
+                  aria-label={t.shell.openSession.replace('{mode}', trainingModeLabel)}
+                  className="min-h-touch rounded-xl border border-line bg-surface-1 px-3 py-2 text-center shadow-sm transition-colors hover:bg-surface-2"
+                >
+                  <div className="text-[9px] uppercase tracking-[0.16em] text-ink-low">{t.common.today}</div>
+                  <div className="mt-1 text-sm font-medium text-ink-hi">{trainingModeLabel}</div>
+                </Link>
               </div>
             </header>
 
             <main className="mx-auto min-w-0 max-w-7xl px-3 pb-28 pt-3 sm:px-6 lg:px-8 lg:pb-10 lg:pt-4">
-              {isPersisted === false ? (
-                <div className="mb-4 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
-                  {t.shell.storageWarning}
-                </div>
-              ) : null}
+              {isPersisted === false && !shouldShowOnboarding ? <StorageWarning /> : null}
 
               <FoodDataNotice />
 

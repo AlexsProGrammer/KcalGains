@@ -6,7 +6,7 @@ import { useT } from '@/i18n'
 
 type Props = { targets: MacroTarget; errors: TargetField[]; onChange: (updates: Partial<MacroTarget>) => void }
 const fields = ['calories', 'protein', 'carbs', 'fat'] as const
-const inputStyles = 'min-h-[44px] w-full rounded-md border border-slate-700 bg-slate-950 px-3 text-sm text-slate-100 outline-none focus:border-emerald-400 aria-[invalid=true]:border-danger'
+const inputStyles = 'min-h-[44px] w-full rounded-md border border-line bg-surface-0 px-3 text-sm text-ink-hi outline-none focus:border-accent aria-[invalid=true]:border-danger'
 
 export function MacroTargetControls({ targets, errors, onChange }: Props) {
   const { t } = useT()
@@ -18,7 +18,7 @@ export function MacroTargetControls({ targets, errors, onChange }: Props) {
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {fields.map((field) => (
           <label key={field}>
-            <span className="mb-1 block text-xs font-medium text-slate-400">{t.common[field]}</span>
+            <span className="mb-1 block text-xs font-medium text-ink-mid">{t.common[field]}</span>
             <DecimalInput value={targets[field]} aria-invalid={errors.includes(field)} onValue={(value) => onChange({ [field]: value })} className={inputStyles} />
             {error(field)}
           </label>
@@ -26,20 +26,20 @@ export function MacroTargetControls({ targets, errors, onChange }: Props) {
       </div>
       <div className="mt-3 flex flex-wrap items-end gap-3">
         <label className="max-w-xs flex-1">
-          <span className="mb-1 block text-xs font-medium text-slate-400">{t.common.priority}</span>
+          <span className="mb-1 block text-xs font-medium text-ink-mid">{t.common.priority}</span>
           <select value={targets.priority} onChange={(event) => onChange({ priority: event.target.value as MacroTarget['priority'] })} className={inputStyles}>
             <option value="balanced">{t.common.balanced}</option>
             <option value="protein-first">{t.common.proteinFirst}</option>
             <option value="exact-calories">{t.common.exactCalories}</option>
           </select>
         </label>
-        <label className="flex min-h-[44px] items-center gap-2 text-xs text-slate-300">
-          <input type="checkbox" checked={budgetEnabled} onChange={(event) => onChange({ maxBudget: event.target.checked ? 5 : undefined })} className="h-5 w-5 accent-emerald-400" />
+        <label className="flex min-h-[44px] items-center gap-2 text-xs text-ink-mid">
+          <input type="checkbox" checked={budgetEnabled} onChange={(event) => onChange({ maxBudget: event.target.checked ? 5 : undefined })} className="h-5 w-5 accent-accent" />
           {t.planner.useBudget}
         </label>
         {budgetEnabled ? (
           <label className="max-w-[180px] flex-1">
-            <span className="mb-1 block text-xs font-medium text-slate-400">{t.balancer.mealBudget}</span>
+            <span className="mb-1 block text-xs font-medium text-ink-mid">{t.balancer.mealBudget}</span>
             <DecimalInput value={targets.maxBudget} aria-invalid={errors.includes('maxBudget')} onValue={(maxBudget) => onChange({ maxBudget })} className={inputStyles} />
             {error('maxBudget')}
           </label>

@@ -60,17 +60,17 @@ function Scanner({ onClose, onFoodResolved }: Omit<BarcodeScannerModalProps, 'op
 
   return (
     <>
-        <div className="relative aspect-video overflow-hidden rounded-lg bg-black">
+        <div className="relative aspect-video overflow-hidden rounded-lg bg-surface-0">
           <video ref={videoRef} className="h-full w-full object-cover" autoPlay muted playsInline />
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-            <div className="h-28 w-56 border-2 border-emerald-400 shadow-[0_0_0_999px_rgba(2,6,23,0.45)]" />
+            <div className="h-28 w-56 border-2 border-accent shadow-[0_0_0_999px_rgb(var(--surface-0)/0.45)]" />
           </div>
-          <div className="absolute bottom-3 left-3 flex items-center gap-2 rounded-full bg-slate-950/75 px-3 py-1 text-xs text-slate-200">
-            <ScanLine className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+          <div className="absolute bottom-3 left-3 flex items-center gap-2 rounded-full bg-surface-0/75 px-3 py-1 text-xs text-ink-hi">
+            <ScanLine className="h-3.5 w-3.5 text-accent-text" aria-hidden="true" />
             {isScanning ? t.common.searching : t.barcode.startingCamera}
           </div>
           <Button type="button" variant="secondary" size="sm" className="absolute bottom-3 right-3" aria-label={t.barcode.torch} onClick={() => void toggleTorch().then(setTorchEnabled)}>
-            <Flashlight className={`h-4 w-4 ${torchEnabled ? 'text-amber-300' : ''}`} aria-hidden="true" />
+            <Flashlight className={`h-4 w-4 ${torchEnabled ? 'text-warning' : ''}`} aria-hidden="true" />
           </Button>
         </div>
 
@@ -85,7 +85,7 @@ function Scanner({ onClose, onFoodResolved }: Omit<BarcodeScannerModalProps, 'op
               pattern="[0-9]+"
               placeholder={t.barcode.placeholder}
               aria-label={t.barcode.manual}
-              className="min-h-10 min-w-0 flex-1 rounded-md border border-slate-700 bg-slate-950 px-3 text-sm text-slate-100 outline-none placeholder:text-slate-600 focus:border-emerald-400"
+              className="min-h-10 min-w-0 flex-1 rounded-md border border-line bg-surface-0 px-3 text-sm text-ink-hi outline-none placeholder:text-ink-low focus:border-accent"
             />
             <Button type="submit" disabled={!manualBarcode.trim() || isResolving}>
               <Camera className="mr-2 h-4 w-4" aria-hidden="true" />

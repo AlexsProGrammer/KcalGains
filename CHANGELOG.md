@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.7.15 – 2026-12-29
+
+### Changed
+- Appearance settings apply and save as soon as you choose them. The Save button is gone.
+- Food, scanner and AI dialogs and all other pages use the same colours and follow the chosen accent.
+- Small grey text is lighter, so that it is easier to read.
+- The storage warning appears once, with "Export backup" and "Got it", instead of staying above every page. The status stays under More > Data.
+- The training mode chip in the header opens the training page.
+- The GitHub link moved from the header to More > About.
+
+### Added
+- More > Data reminds you when no full backup was exported from this device for 30 days.
+
 ## 0.7.14 – 2026-12-29
 
 ### Please check after updating

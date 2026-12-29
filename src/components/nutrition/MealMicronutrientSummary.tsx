@@ -74,7 +74,7 @@ export function MealMicronutrientSummary({ meal, profile, offsets, compact = fal
                   <span className="num">{format.macro(item.value)}/{format.macro(item.target)} {item.unit}</span>
                 </div>
                 <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-2">
-                  <div className="h-full rounded-full bg-gradient-to-r from-emerald-400 via-sky-400 to-cyan-300" style={{ width: `${Math.min(100, item.percent)}%` }} />
+                  <div className="h-full rounded-full bg-accent-fill" style={{ width: `${Math.min(100, item.percent)}%` }} />
                 </div>
               </div>
             ))}
@@ -107,7 +107,7 @@ export function MealMicronutrientSummary({ meal, profile, offsets, compact = fal
                 <span className="num">{format.macro(item.value)}/{format.macro(item.target)} {item.unit}</span>
               </div>
               <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-2">
-                <div className="h-full rounded-full bg-gradient-to-r from-emerald-400 via-sky-400 to-cyan-300" style={{ width: `${Math.min(100, item.percent)}%` }} />
+                <div className="h-full rounded-full bg-accent-fill" style={{ width: `${Math.min(100, item.percent)}%` }} />
               </div>
             </div>
           ))}

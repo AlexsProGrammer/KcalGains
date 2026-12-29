@@ -84,11 +84,11 @@ export function BackupManager() {
             <option value="overwrite">{t.more.overwriteOpt}</option>
           </SelectInput>
         </Field>
-        <div className="mt-4 rounded-lg border border-slate-800 bg-slate-950/40 p-3">
-          <div className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-slate-400">{t.more.backupContents}</div>
+        <div className="mt-4 rounded-lg border border-line bg-surface-0/40 p-3">
+          <div className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-ink-mid">{t.more.backupContents}</div>
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {BACKUP_SECTIONS.map((section) => (
-              <label key={section} className="flex items-center gap-2 rounded-md border border-slate-800 bg-slate-950/60 px-2 py-2 text-sm text-slate-200">
+              <label key={section} className="flex items-center gap-2 rounded-md border border-line bg-surface-0/60 px-2 py-2 text-sm text-ink-hi">
                 <input
                   type="checkbox"
                   checked={Boolean(selection[section])}
@@ -120,7 +120,7 @@ export function BackupManager() {
           />
         </div>
         <div
-          className={`mt-4 rounded-md border border-dashed px-4 py-5 text-center text-sm transition-colors ${isDragging ? 'border-accent/40 bg-accent/10 text-accent-text' : 'border-slate-700 text-slate-500'}`}
+          className={`mt-4 rounded-md border border-dashed px-4 py-5 text-center text-sm transition-colors ${isDragging ? 'border-accent/40 bg-accent/10 text-accent-text' : 'border-line text-ink-low'}`}
           onDragEnter={(event) => {
             event.preventDefault()
             setIsDragging(true)
@@ -133,11 +133,11 @@ export function BackupManager() {
         </div>
 
         <div className="mt-5 rounded-md border border-accent/30 bg-accent/5 p-4">
-          <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-100">
+          <h3 className="flex items-center gap-2 text-sm font-semibold text-ink-hi">
             <Sparkles className="h-4 w-4 text-accent-text" aria-hidden="true" />
             {t.more.aiImportTitle}
           </h3>
-          <p className="mt-1 text-xs text-slate-400">
+          <p className="mt-1 text-xs text-ink-mid">
             {t.more.aiImportDesc}
           </p>
 
@@ -149,7 +149,7 @@ export function BackupManager() {
                 setCopied(false)
               }}
               placeholder={t.ai.importExample}
-              className="min-h-24 w-full rounded-md border border-slate-700 bg-slate-950 p-3 text-xs text-slate-100 outline-none focus:border-emerald-400"
+              className="min-h-24 w-full rounded-md border border-line bg-surface-0 p-3 text-xs text-ink-hi outline-none focus:border-accent"
             />
           </Field>
 
@@ -159,7 +159,7 @@ export function BackupManager() {
               {t.more.copyImportPrompt}
             </Button>
             {copied ? (
-              <span className="flex items-center gap-1 text-xs text-emerald-300">
+              <span className="flex items-center gap-1 text-xs text-success">
                 <Check className="h-4 w-4" aria-hidden="true" />
                 {t.more.copied}
               </span>
@@ -171,7 +171,7 @@ export function BackupManager() {
               value={responseText}
               onChange={(event) => setResponseText(event.target.value)}
               placeholder='{ "version": 1, "exportedAt": "...", "foods": [...] }'
-              className="min-h-24 w-full rounded-md border border-slate-700 bg-slate-950 p-3 font-mono text-xs text-slate-100 outline-none focus:border-emerald-400"
+              className="min-h-24 w-full rounded-md border border-line bg-surface-0 p-3 font-mono text-xs text-ink-hi outline-none focus:border-accent"
             />
           </Field>
 
@@ -201,15 +201,15 @@ export function BackupManager() {
         ) : null}
         {successMessage ? <Alert className="mt-4" variant="success">{successMessage}</Alert> : null}
         {summary ? (
-          <div className="mt-3 overflow-hidden rounded-md border border-slate-800">
-            <div className="grid grid-cols-4 gap-2 border-b border-slate-800 px-3 py-2 text-xs uppercase tracking-wide text-slate-500">
+          <div className="mt-3 overflow-hidden rounded-md border border-line">
+            <div className="grid grid-cols-4 gap-2 border-b border-line px-3 py-2 text-xs uppercase tracking-wide text-ink-low">
               <span>{t.more.tableCol}</span>
               <span>{t.more.addedCol}</span>
               <span>{t.more.updatedCol}</span>
               <span>{t.more.skippedCol}</span>
             </div>
             {Object.entries(summary).map(([table, counts]) => (
-              <div key={table} className="grid grid-cols-4 gap-2 border-b border-slate-800 px-3 py-2 text-sm text-slate-300 last:border-0">
+              <div key={table} className="grid grid-cols-4 gap-2 border-b border-line px-3 py-2 text-sm text-ink-mid last:border-0">
                 <span>{labels[table as BackupSectionName]}</span>
                 <span>{counts.added}</span>
                 <span>{counts.updated}</span>

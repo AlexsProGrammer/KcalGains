@@ -134,11 +134,11 @@ export function BalancerContainer() {
           </div>
         </div>
         <MacroTargetControls targets={balancer.targets} errors={balancer.check.targets} onChange={balancer.setTargets} />
-        <div className="mt-4 flex flex-wrap items-end gap-3 rounded-md border border-emerald-400/20 bg-emerald-400/5 p-3">
+        <div className="mt-4 flex flex-wrap items-end gap-3 rounded-md border border-accent/20 bg-accent/5 p-3">
           <div className="min-w-56 flex-1">
-            <div className="flex justify-between text-xs text-slate-400"><span>{t.balancer.autoBalanceFocus}</span><span>{proteinFocus < 40 ? t.balancer.proteinAccuracy : proteinFocus > 60 ? t.balancer.calorieAccuracy : t.balancer.balanced}</span></div>
-            <input type="range" min="0" max="100" value={proteinFocus} aria-label={t.balancer.autoBalanceFocus} onChange={(event) => setProteinFocus(Number(event.target.value))} className="mt-2 w-full accent-emerald-400" />
-            <div className="flex justify-between text-[11px] text-slate-500"><span>{t.balancer.proteinTag}</span><span>{t.balancer.caloriesTag}</span></div>
+            <div className="flex justify-between text-xs text-ink-mid"><span>{t.balancer.autoBalanceFocus}</span><span>{proteinFocus < 40 ? t.balancer.proteinAccuracy : proteinFocus > 60 ? t.balancer.calorieAccuracy : t.balancer.balanced}</span></div>
+            <input type="range" min="0" max="100" value={proteinFocus} aria-label={t.balancer.autoBalanceFocus} onChange={(event) => setProteinFocus(Number(event.target.value))} className="mt-2 w-full accent-accent" />
+            <div className="flex justify-between text-[11px] text-ink-low"><span>{t.balancer.proteinTag}</span><span>{t.balancer.caloriesTag}</span></div>
           </div>
           <Button type="button" onClick={() => balancer.autoBalance(proteinFocus)} disabled={!balancer.check.input}><WandSparkles className="mr-2 h-4 w-4" />{t.balancer.autoBalance}</Button>
         </div>

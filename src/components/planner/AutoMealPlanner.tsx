@@ -230,7 +230,7 @@ export function AutoMealPlanner() {
             {t.planner.useBudget}
             <span className="block text-xs text-ink-low">{t.planner.budgetLeft.replace('{budget}', format.price(budgetCap)).replace('{left}', format.price(budgetRest))}</span>
           </span>
-          <input type="checkbox" checked={budgetEnabled} onChange={(event) => setBudgetEnabled(event.target.checked)} className="h-5 w-5 accent-emerald-400" />
+          <input type="checkbox" checked={budgetEnabled} onChange={(event) => setBudgetEnabled(event.target.checked)} className="h-5 w-5 accent-accent" />
         </label>
 
         <div className="flex flex-wrap gap-2">
@@ -256,7 +256,7 @@ export function AutoMealPlanner() {
           ) : null}
         </div>
 
-        {hidden.length > 0 ? <p className="text-xs text-slate-500">{hiddenSummary(t, locale, hidden)}</p> : null}
+        {hidden.length > 0 ? <p className="text-xs text-ink-low">{hiddenSummary(t, locale, hidden)}</p> : null}
         {excludedMeals > 0 ? <Alert variant="warning">{plural(excludedMeals, t.planner.excludedMeals)}</Alert> : null}
         {error ? <Alert variant="warning">{error}</Alert> : null}
         
@@ -274,53 +274,53 @@ export function AutoMealPlanner() {
           const cost = costOfAmounts(planned.result.solution, foodMap)
 
           return (
-            <div key={planned.mealType} className="rounded-md border border-slate-800 bg-slate-950 p-3">
+            <div key={planned.mealType} className="rounded-md border border-line bg-surface-0 p-3">
               <div className="flex items-center justify-between gap-3">
-                <h3 className="text-sm font-semibold text-slate-100">{t.common.mealTypes[planned.mealType]}</h3>
+                <h3 className="text-sm font-semibold text-ink-hi">{t.common.mealTypes[planned.mealType]}</h3>
                 <div className="flex items-center gap-2">
                   {logged ? <span className="rounded-full border border-success/50 px-2 py-1 text-xs text-ink-hi">{t.planner.logged}</span> : (
                   <button
                       type="button"
                       onClick={() => toggleMealLock(planned.mealType)}
-                      className="inline-flex items-center gap-1 rounded-full border border-slate-700 px-2 py-1 text-[10px] uppercase tracking-wide text-slate-300"
+                      className="inline-flex items-center gap-1 rounded-full border border-line px-2 py-1 text-[10px] uppercase tracking-wide text-ink-mid"
                     >
                       {planned.locked ? <Lock className="h-3 w-3" /> : <Unlock className="h-3 w-3" />}
                       {planned.locked ? t.common.locked : t.common.lock}
                     </button>
                   )}
-                  <span className="text-xs text-slate-500">
+                  <span className="text-xs text-ink-low">
                     {format.energy(planned.result.totalMacros.calories)} / {format.energy(planned.targets.calories)} kcal
                   </span>
                 </div>
               </div>
 
-              <ul className="mt-2 space-y-1 text-sm text-slate-300">
+              <ul className="mt-2 space-y-1 text-sm text-ink-mid">
                 {planned.result.solution
                   .filter((item) => item.grams > 0)
                   .map((item) => (
                     <li key={item.foodId} className="flex justify-between gap-3">
                       <span>{foodNames.get(item.foodId) ?? item.foodId}</span>
                       <span className="flex items-center gap-2">
-                        <span className="text-slate-500">{format.macro(item.grams)} g</span>
+                        <span className="text-ink-low">{format.macro(item.grams)} g</span>
                         {logged ? null : <button type="button" className="text-xs font-medium text-accent-text" aria-label={t.log.replaceFood.replace('{name}', foodNames.get(item.foodId) ?? item.foodId)} onClick={() => setSwapping({ mealType: planned.mealType, foodId: item.foodId })}>{t.log.swap}</button>}
                       </span>
                     </li>
                   ))}
               </ul>
 
-              <div className="mt-2 space-y-1 rounded-md border border-slate-800 bg-slate-950/60 p-2 text-[11px] text-slate-300">
-                <div className="flex items-center justify-between gap-3"><span>{t.common.price}</span><strong className="text-right text-emerald-300">{costText(t, locale, cost)}</strong></div>
+              <div className="mt-2 space-y-1 rounded-md border border-line bg-surface-0/60 p-2 text-[11px] text-ink-mid">
+                <div className="flex items-center justify-between gap-3"><span>{t.common.price}</span><strong className="text-right text-accent-text">{costText(t, locale, cost)}</strong></div>
                 {planned.budget !== undefined ? <div className="flex items-center justify-between"><span>{t.common.budget}</span><strong>{format.price(planned.budget)}</strong></div> : null}
                 {planned.budget !== undefined && planned.result.totalCost > planned.budget + 0.005 ? <p className="text-warning">{t.planner.overBudget.replace('{budget}', format.price(planned.budget))}</p> : null}
-                <div className="flex items-center justify-between"><span>{t.common.allergens}</span><span className="text-right text-amber-300">{allergens.length > 0 ? allergens.map((tag) => t.allergen[tag]).join(', ') : t.common.none}</span></div>
+                <div className="flex items-center justify-between"><span>{t.common.allergens}</span><span className="text-right text-warning">{allergens.length > 0 ? allergens.map((tag) => t.allergen[tag]).join(', ') : t.common.none}</span></div>
               </div>
 
-              <p className="mt-2 text-xs text-slate-500">
+              <p className="mt-2 text-xs text-ink-low">
                 {(['protein', 'carbs', 'fat'] as const).map((macro) => `${t.common.macroShort[macro]} ${format.macro(planned.result.totalMacros[macro])} g`).join(' · ')}
               </p>
 
-              <div className="mt-3 rounded-md border border-slate-800 bg-slate-950/50 p-3">
-                <button type="button" className="flex w-full items-center justify-between text-left text-[10px] font-medium uppercase tracking-[0.12em] text-slate-300" onClick={() => setExpandedMeals((current) => ({ ...current, [planned.mealType]: !isExpanded }))}>
+              <div className="mt-3 rounded-md border border-line bg-surface-0/50 p-3">
+                <button type="button" className="flex w-full items-center justify-between text-left text-[10px] font-medium uppercase tracking-[0.12em] text-ink-mid" onClick={() => setExpandedMeals((current) => ({ ...current, [planned.mealType]: !isExpanded }))}>
                   <span>{t.nutrition.micros}</span>
                   <span>{isExpanded ? '−' : '+'}</span>
                 </button>
@@ -332,8 +332,8 @@ export function AutoMealPlanner() {
                       const percent = getMicronutrientProgress(value, target)
                       return (
                         <div key={key} className="space-y-1">
-                          <div className="flex items-center justify-between gap-2 text-[10px] text-slate-400"><span>{t.micro[key]}</span><span>{format.macro(value)}/{format.macro(target)}</span></div>
-                          <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-800"><div className="h-full rounded-full bg-emerald-400" style={{ width: `${Math.min(100, percent)}%` }} /></div>
+                          <div className="flex items-center justify-between gap-2 text-[10px] text-ink-mid"><span>{t.micro[key]}</span><span>{format.macro(value)}/{format.macro(target)}</span></div>
+                          <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-2"><div className="h-full rounded-full bg-accent-fill" style={{ width: `${Math.min(100, percent)}%` }} /></div>
                         </div>
                       )
                     })}

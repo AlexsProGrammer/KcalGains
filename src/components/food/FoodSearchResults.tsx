@@ -14,11 +14,11 @@ type FoodSearchResultsProps = {
 export function FoodSearchResults({ foods, emptyMessage, onSelect, onCache, onDelete, onLog }: FoodSearchResultsProps) {
   const { t } = useT()
   if (foods.length === 0) {
-    return <p className="px-4 py-4 text-sm text-slate-600">{emptyMessage ?? t.food.noneFound}</p>
+    return <p className="px-4 py-4 text-sm text-ink-low">{emptyMessage ?? t.food.noneFound}</p>
   }
 
   return (
-    <div className="overflow-hidden rounded-md border border-slate-800">
+    <div className="overflow-hidden rounded-md border border-line">
       {foods.map((food) => <FoodItemCard key={food.id} food={food} onSelect={onSelect} onCache={onCache} onDelete={onDelete} onLog={onLog} />)}
     </div>
   )

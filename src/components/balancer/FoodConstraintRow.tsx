@@ -16,7 +16,7 @@ type Props = {
   onRemove: () => void
 }
 
-const inputStyles = 'min-h-8 w-full min-w-0 rounded border border-slate-700 bg-slate-950 px-2 text-xs text-slate-100 aria-[invalid=true]:border-danger'
+const inputStyles = 'min-h-8 w-full min-w-0 rounded border border-line bg-surface-0 px-2 text-xs text-ink-hi aria-[invalid=true]:border-danger'
 
 export function FoodConstraintRow({ food, constraint, calculatedGrams, error, onUpdate, onRemove }: Props) {
   const { t, locale } = useT()
@@ -32,13 +32,13 @@ export function FoodConstraintRow({ food, constraint, calculatedGrams, error, on
   return (
     <div>
       <div className="grid grid-cols-[1fr_4.5rem_4.5rem_auto_auto] items-center gap-2 text-sm">
-        <span className="truncate text-slate-300">{name}</span>
+        <span className="truncate text-ink-mid">{name}</span>
         <DecimalInput value={constraint.minGrams} aria-label={t.balancer.minGrams.replace('{name}', name)} aria-invalid={error === 'minAboveMax'} onValue={(minGrams) => onUpdate({ minGrams })} className={inputStyles} />
         <DecimalInput value={constraint.maxGrams} aria-label={t.balancer.maxGrams.replace('{name}', name)} aria-invalid={Boolean(error)} onValue={(maxGrams) => onUpdate({ maxGrams })} className={inputStyles} />
-        <button type="button" onClick={toggleLock} aria-label={(locked ? t.balancer.unlockNamed : t.balancer.lockNamed).replace('{name}', name)} aria-pressed={locked} className="text-slate-400 hover:text-emerald-300">
+        <button type="button" onClick={toggleLock} aria-label={(locked ? t.balancer.unlockNamed : t.balancer.lockNamed).replace('{name}', name)} aria-pressed={locked} className="text-ink-mid hover:text-accent-text">
           {locked ? <Lock className="h-4 w-4" /> : <LockOpen className="h-4 w-4" />}
         </button>
-        <button type="button" onClick={onRemove} aria-label={t.log.removeNamed.replace('{name}', name)} className="text-slate-500 hover:text-rose-300"><Trash2 className="h-4 w-4" /></button>
+        <button type="button" onClick={onRemove} aria-label={t.log.removeNamed.replace('{name}', name)} className="text-ink-low hover:text-danger"><Trash2 className="h-4 w-4" /></button>
       </div>
       {error ? <p role="alert" className="mt-1 text-xs text-danger">{t.balancer[error]}</p> : null}
     </div>

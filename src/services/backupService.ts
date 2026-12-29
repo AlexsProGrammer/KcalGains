@@ -13,6 +13,7 @@ import {
   LOCAL_BACKUP_KEYS,
   type BackupTableName,
 } from '@/services/backupTables'
+import { markExported } from '@/services/backupReminder'
 import type { Food } from '@/types'
 import { toDateKey } from '@/utils/dates'
 
@@ -253,6 +254,7 @@ export async function exportDatabaseToJson(
   for (const entry of invalidRecords) invalid[entry.table] = (invalid[entry.table] ?? 0) + 1
 
   downloadBackup(payload, filePrefix)
+  if (BACKUP_SECTIONS.every((name) => include[name])) markExported()
   return { payload, invalid }
 }
 

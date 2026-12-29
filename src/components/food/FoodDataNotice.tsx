@@ -25,7 +25,7 @@ export function FoodDataNotice() {
   }
 
   return (
-    <div role="status" className="mb-4 space-y-3 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
+    <div role="status" className="mb-4 space-y-3 rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm text-warning">
       {notice.addedAllergens.length > 0 ? (
         <div>
           <p>{t.food.noticeAllergens.replace('{allergens}', notice.addedAllergens.map((tag) => t.allergen[tag]).join(', '))}</p>

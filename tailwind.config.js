@@ -57,12 +57,6 @@ export default {
           carbs: token('macro-carbs'),
           fat: token('macro-fat'),
         },
-        slate: {
-          950: '#020617',
-        },
-        zinc: {
-          950: '#09090b',
-        },
       },
       spacing: {
         'safe-t': 'env(safe-area-inset-top)',
