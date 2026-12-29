@@ -1,3 +1,4 @@
+import type { Locale } from '@/types'
 import type { Food, Profile } from '@/types'
 import { normalizeFoodMicros } from '@/schemas/food.schema'
 
@@ -88,25 +89,52 @@ export function resolveMicronutrientTargets(
 ): MicronutrientTargets {
   const sex = profile?.sex ?? 'male'
   const base = sex === 'female' ? DEFAULT_FEMALE_TARGETS : DEFAULT_MALE_TARGETS
-  const age = profile?.birthYear ? Math.max(18, new Date().getFullYear() - profile.birthYear) : 35
   const overrides = profile?.micronutrientTargets ?? {}
 
-  const adjusted = {
+  return {
     ...base,
     ...overrides,
     sodiumMg: (overrides.sodiumMg ?? base.sodiumMg) + (offsets?.sodiumMg ?? 0),
     potassiumMg: (overrides.potassiumMg ?? base.potassiumMg) + (offsets?.potassiumMg ?? 0),
   }
+}
 
-  if (age >= 65) {
-    return {
-      ...adjusted,
-      vitaminDMcg: Math.max(15, adjusted.vitaminDMcg * 0.8),
-      calciumMg: Math.max(800, adjusted.calciumMg * 0.9),
+/** The entered values that differ from the default, which are the only ones to store. */
+export function changedMicronutrientTargets(
+  entered: Partial<Record<MicronutrientKey, number>>,
+  sex: Profile['sex'],
+): Partial<MicronutrientTargets> {
+  const defaults = resolveMicronutrientTargets({ sex })
+  return Object.fromEntries(
+    MICRONUTRIENT_KEYS.filter((key) => entered[key] !== undefined && entered[key] !== defaults[key]).map((key) => [key, entered[key]]),
+  )
+}
+
+/** The unit is the end of the key: `…Mg` or `…Mcg`. A missing value shows as a dash. */
+export function formatMicronutrient(value: number | undefined, key: MicronutrientKey, locale: Locale = 'en'): string {
+  if (value === undefined) return '–'
+  return `${new Intl.NumberFormat(locale, { maximumFractionDigits: value < 10 ? 2 : 0 }).format(value)} ${key.endsWith('Mcg') ? 'µg' : 'mg'}`
+}
+
+/** Below this share of the day's calories, a nutrient says too little to be rated. */
+export const MIN_MICRONUTRIENT_COVERAGE = 0.5
+
+/** Per nutrient, the share of the calories that comes from foods with a known value. */
+export function micronutrientCoverage(
+  items: Array<{ calories: number; food?: Pick<Food, 'micros'> | null }>,
+): MicronutrientTotals {
+  const coverage = createEmptyMicronutrientTotals()
+  const total = items.reduce((sum, item) => sum + item.calories, 0)
+  if (total <= 0) return coverage
+
+  for (const item of items) {
+    const micros = normalizeFoodMicros(item.food?.micros as Record<string, unknown> | undefined)
+    for (const key of MICRONUTRIENT_KEYS) {
+      if (micros[key] !== undefined) coverage[key] += item.calories / total
     }
   }
 
-  return adjusted
+  return coverage
 }
 
 export function getMicronutrientProgress(value: number, target: number): number {

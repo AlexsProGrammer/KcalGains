@@ -1,3 +1,4 @@
+import { useT } from '@/i18n'
 import { clsx } from 'clsx'
 import { twMerge } from 'tailwind-merge'
 
@@ -13,9 +14,10 @@ const sizeMap = {
 }
 
 export function Spinner({ size = 'md', className }: SpinnerProps) {
+  const { t } = useT()
   return (
     <span
-      aria-label="Loading"
+      aria-label={t.common.loading}
       className={twMerge(
         clsx(
           'inline-block animate-spin rounded-full border-current border-r-transparent align-middle text-accent-text',

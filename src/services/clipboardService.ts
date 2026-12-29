@@ -29,9 +29,9 @@ export async function readFromClipboard(): Promise<string> {
     try {
       return await navigator.clipboard.readText()
     } catch {
-      throw new Error('Clipboard permission was denied. Paste the AI response into the text area instead.')
+      throw new Error('clipboardDenied')
     }
   }
 
-  throw new Error('Clipboard reading is not supported. Paste the AI response manually.')
+  throw new Error('clipboardUnsupported')
 }

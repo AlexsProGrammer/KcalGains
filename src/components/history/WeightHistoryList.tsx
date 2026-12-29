@@ -1,127 +1,35 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useMemo, useState } from 'react'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader } from '@/components/ui/card'
-import { Field, SelectInput, TextInput } from '@/components/ui/field'
+import { useState } from 'react'
+import { WeightQuickAddModal } from '@/components/analytics/WeightQuickAddModal'
+import { HistoryList, type HistoryRange } from '@/components/history/HistoryList'
 import { db } from '@/db'
-import { WeightEntrySchema } from '@/schemas/weightLog.schema'
+import { useT } from '@/i18n'
+import { deleteWithUndo } from '@/services/deleteWithUndo'
 import type { WeightEntry } from '@/types'
 
-type WeightHistoryListProps = {
-  viewMode: 'graph' | 'list'
-}
+export function WeightHistoryList({ days }: { days: HistoryRange }) {
+  const { t, format } = useT()
+  const entries = useLiveQuery(() => db.weightLogs.toArray(), [], [])
+  const [editing, setEditing] = useState<WeightEntry | null | undefined>(undefined)
 
-const EMPTY_FORM = { date: new Date().toISOString().slice(0, 10), weightKg: '', note: '' }
-
-export function WeightHistoryList({ viewMode }: WeightHistoryListProps) {
-  const [draft, setDraft] = useState(EMPTY_FORM)
-  const [error, setError] = useState<string | null>(null)
-  const [successMessage, setSuccessMessage] = useState<string | null>(null)
-  const entries = useLiveQuery(() => db.weightLogs.orderBy('date').reverse().toArray(), [])
-
-  const sortedEntries = useMemo(
-    () => [...(entries ?? [])].sort((a, b) => a.date.localeCompare(b.date)),
-    [entries],
-  )
-
-  async function saveEntry(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setError(null)
-
-    try {
-      const parsed = WeightEntrySchema.parse({
-        id: crypto.randomUUID(),
-        date: draft.date,
-        weightKg: Number(draft.weightKg),
-        smoothedWeightKg: Number(draft.weightKg),
-        note: draft.note.trim() || undefined,
-      })
-
-      await db.weightLogs.put(parsed)
-      setDraft(EMPTY_FORM)
-      setSuccessMessage('Weight logged.')
-    } catch {
-      setError('Use a valid date and a weight between 30 and 350 kg.')
-    }
-  }
-
-  async function updateEntry(entry: WeightEntry, nextWeight: string, nextNote: string) {
-    const value = Number(nextWeight)
-    const parsed = WeightEntrySchema.parse({
-      ...entry,
-      weightKg: value,
-      smoothedWeightKg: value,
-      note: nextNote.trim() || undefined,
-    })
-    await db.weightLogs.put(parsed)
-    setSuccessMessage('Weight updated.')
-  }
-
-  async function deleteEntry(id: string) {
-    await db.weightLogs.delete(id)
-    setSuccessMessage('Weight entry removed.')
-  }
-
-  if (viewMode === 'graph') {
-    return null
-  }
+  const label = (entry: WeightEntry) => `${format.bodyWeight(entry.weightKg)} ${t.common.kg}`
+  const date = (entry: WeightEntry) => format.date(entry.date, { weekday: 'short', day: 'numeric', month: 'short' })
 
   return (
-    <Card>
-      <CardHeader title="Weight history" />
-      <CardContent className="space-y-4">
-        <form className="grid gap-3 md:grid-cols-[1fr_1fr_auto]" onSubmit={(event) => void saveEntry(event)}>
-          <Field label="Date">
-            <TextInput type="date" value={draft.date} onChange={(event) => setDraft((current) => ({ ...current, date: event.target.value }))} />
-          </Field>
-          <Field label="Weight (kg)">
-            <TextInput type="number" min="30" max="350" step="0.1" value={draft.weightKg} onChange={(event) => setDraft((current) => ({ ...current, weightKg: event.target.value }))} placeholder="80.0" />
-          </Field>
-          <div className="flex items-end">
-            <Button type="submit" className="w-full">Add entry</Button>
-          </div>
-        </form>
-
-        {error ? <p className="text-sm text-red-400">{error}</p> : null}
-        {successMessage ? <p className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-200">{successMessage}</p> : null}
-
-        <div className="space-y-3">
-          {sortedEntries.length === 0 ? <p className="text-sm text-slate-500">No weight entries yet.</p> : null}
-          {sortedEntries.map((entry) => (
-            <div key={entry.id} className="rounded-md border border-slate-800 bg-slate-950 p-3">
-              <div className="grid gap-3 md:grid-cols-[1fr_1fr_auto]">
-                <Field label="Date">
-                  <TextInput type="date" defaultValue={entry.date} onBlur={(event) => {
-                    const nextDate = event.target.value
-                    if (!nextDate || nextDate === entry.date) return
-                    void db.weightLogs.put({ ...entry, date: nextDate })
-                  }} />
-                </Field>
-
-                <Field label="Weight kg">
-                  <TextInput type="number" min="30" max="350" step="0.1" defaultValue={String(entry.weightKg)} onBlur={(event) => {
-                    void updateEntry(entry, event.target.value, entry.note ?? '')
-                  }} />
-                </Field>
-
-                <div className="flex items-end">
-                  <Button type="button" variant="secondary" className="w-full" onClick={() => void deleteEntry(entry.id)}>
-                    Delete
-                  </Button>
-                </div>
-              </div>
-
-              <div className="mt-3">
-                <Field label="Note">
-                  <TextInput defaultValue={entry.note ?? ''} placeholder="Optional note" onBlur={(event) => {
-                    void updateEntry(entry, String(entry.weightKg), event.target.value)
-                  }} />
-                </Field>
-              </div>
-            </div>
-          ))}
-        </div>
-      </CardContent>
-    </Card>
+    <>
+      <HistoryList
+        title={t.history.weights}
+        entries={entries}
+        days={days}
+        dateOf={(entry) => entry.date}
+        describe={(entry) => ({ name: label(entry), detail: [date(entry), entry.note].filter(Boolean).join(' · ') })}
+        onOpen={setEditing}
+        onDelete={(entry) => void deleteWithUndo(db.weightLogs, entry, `${label(entry)} (${date(entry)})`)}
+        onAdd={() => setEditing(null)}
+        addLabel={t.history.addWeight}
+        emptyText={t.history.noWeights}
+      />
+      <WeightQuickAddModal open={editing !== undefined} entry={editing ?? undefined} onClose={() => setEditing(undefined)} />
+    </>
   )
 }

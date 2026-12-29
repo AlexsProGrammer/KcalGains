@@ -1,5 +1,5 @@
-import { ACTIVITY_MULTIPLIERS, GOAL_DEFAULT_RATES, ProfileSchema } from '@/schemas/profile.schema'
-import type { Profile } from '@/types'
+import { ACTIVITY_MULTIPLIERS, DAILY_ACTIVITY_MULTIPLIERS, GOAL_DEFAULT_RATES, ProfileSchema } from '@/schemas/profile.schema'
+import type { Profile, TrainingCalories } from '@/types'
 
 export type EnergyNeedsResult = {
   bmr: number
@@ -13,7 +13,11 @@ export type EnergyNeedsResult = {
   }
 }
 
-export function calculateEnergyNeeds(profile: Profile, bodyWeightKg = profile.weightKg ?? 70): EnergyNeedsResult {
+export function calculateEnergyNeeds(
+  profile: Profile,
+  bodyWeightKg = profile.weightKg ?? 70,
+  trainingCalories: TrainingCalories = 'included',
+): EnergyNeedsResult {
   const safeProfile = ProfileSchema.parse(profile)
   const weight = Number.isFinite(bodyWeightKg) && bodyWeightKg > 0 ? bodyWeightKg : safeProfile.weightKg ?? 70
   const height = safeProfile.heightCm ?? 175
@@ -26,7 +30,12 @@ export function calculateEnergyNeeds(profile: Profile, bodyWeightKg = profile.we
     ? 10 * weight + 6.25 * height - 5 * age + 5
     : 10 * weight + 6.25 * height - 5 * age - 161
 
-  const tdee = bmr * ACTIVITY_MULTIPLIERS[activityLevel]
+  const multipliers = trainingCalories === 'separate' ? DAILY_ACTIVITY_MULTIPLIERS : ACTIVITY_MULTIPLIERS
+  const measured = safeProfile.measuredTdee
+  // A measured value contains the training, which `separate` adds again per day.
+  const tdee = measured
+    ? measured.kcal - (trainingCalories === 'separate' ? measured.trainingKcalPerDay : 0)
+    : bmr * multipliers[activityLevel]
   const goalRate = safeProfile.goalRateKgPerWeek ?? GOAL_DEFAULT_RATES[safeProfile.goal ?? 'maintain'] ?? 0
   const goalDeltaKcal = (goalRate * 7700) / 7
   const recommendedIntake = Math.max(1200, Math.round(tdee + goalDeltaKcal))

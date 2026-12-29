@@ -2,13 +2,14 @@ import { useEffect, useState } from 'react'
 import { WorkoutLogSchema } from '@/schemas/workout.schema'
 import { saveWorkoutLog } from '@/db/workoutRepository'
 import type { ExerciseSet, LoggedExercise, WorkoutLog } from '@/types'
+import { toDateKey } from '@/utils/dates'
 
 const storageKey = 'kcalgains-active-workout'
 
 type WorkoutState = { workout: WorkoutLog; restSeconds: number }
 
 function newWorkout(): WorkoutLog {
-  return WorkoutLogSchema.parse({ id: crypto.randomUUID(), date: new Date().toISOString().slice(0, 10), startTime: new Date(), title: 'Workout', exercises: [] })
+  return WorkoutLogSchema.parse({ id: crypto.randomUUID(), date: toDateKey(), startTime: new Date(), title: 'Workout', exercises: [] })
 }
 
 function loadWorkout(): WorkoutLog {
@@ -83,31 +84,17 @@ export function useWorkoutLogger() {
     })
   }
 
-  function appendExercises(exercises: LoggedExercise[]): WorkoutLog {
-    let nextWorkout: WorkoutLog | null = null
-    setWorkout((current) => {
-      const merged = [...current.exercises]
-      for (const exercise of exercises) {
-        const index = merged.findIndex((item) => item.exerciseId === exercise.exerciseId)
-        if (index >= 0) {
-          merged[index] = {
-            ...merged[index],
-            notes: exercise.notes ?? merged[index].notes,
-            sets: [...merged[index].sets, ...exercise.sets],
-          }
-        } else {
-          merged.push(exercise)
-        }
-      }
-
-      nextWorkout = WorkoutLogSchema.parse({ ...current, exercises: merged })
-      if (typeof window !== 'undefined') {
-        window.localStorage.setItem(storageKey, JSON.stringify(nextWorkout))
-        window.dispatchEvent(new CustomEvent<WorkoutLog>('kcalgains-workout-sync', { detail: nextWorkout }))
-      }
-      return nextWorkout
-    })
-    return nextWorkout ?? workout
+  /** Loads a plan day into the draft. `replace` starts over, `add` keeps what is there. */
+  function loadPlanned(exercises: LoggedExercise[], { title, plan }: Pick<WorkoutLog, 'title' | 'plan'>, mode: 'replace' | 'add'): void {
+    const base = mode === 'replace' || workout.exercises.length === 0 ? { ...newWorkout(), id: workout.id } : workout
+    const merged = base.exercises.map((exercise) => ({ ...exercise }))
+    for (const exercise of exercises) {
+      const existing = merged.find((item) => item.exerciseId === exercise.exerciseId)
+      if (existing) existing.sets = [...existing.sets, ...exercise.sets].map((set, index) => ({ ...set, setNumber: index + 1 }))
+      else merged.push(exercise)
+    }
+    if (mode === 'replace') setRestSeconds(0)
+    emitWorkout({ ...base, title: base.exercises.length > 0 ? base.title : title, exercises: merged, plan })
   }
 
   function addExercise(exerciseId: string, exerciseName: string): void {
@@ -116,7 +103,9 @@ export function useWorkoutLogger() {
   }
 
   function removeExercise(exerciseId: string): void {
-    updateWorkout({ exercises: workout.exercises.filter((exercise) => exercise.exerciseId !== exerciseId) })
+    const exercises = workout.exercises.filter((exercise) => exercise.exerciseId !== exerciseId)
+    // An emptied draft no longer belongs to a plan day.
+    updateWorkout(exercises.length > 0 ? { exercises } : { exercises, plan: undefined })
   }
 
   function addSet(exerciseId: string, set?: Partial<ExerciseSet>): void {
@@ -154,5 +143,5 @@ export function useWorkoutLogger() {
     return completed
   }
 
-  return { addExercise, addSet, appendExercises, finishWorkout, isResting: restSeconds > 0, removeExercise, removeSet, restSeconds, setRestSeconds, toggleSetCompleted, updateSet, updateWorkout, workout }
+  return { addExercise, addSet, finishWorkout, loadPlanned, isResting: restSeconds > 0, removeExercise, removeSet, restSeconds, setRestSeconds, toggleSetCompleted, updateSet, updateWorkout, workout }
 }

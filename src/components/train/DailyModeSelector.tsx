@@ -1,15 +1,18 @@
-import { useEffect, useMemo, useState } from 'react'
-import { useLiveQuery } from 'dexie-react-hooks'
+import { getLabels, labelOf, presetText } from '@/i18n/labels'
+import { useMemo, type ReactNode } from 'react'
 import { Dumbbell, HeartPulse, MoonStar, Trophy } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { db } from '@/db'
 import { useSettings } from '@/hooks/useSettings'
 import { useT } from '@/i18n'
-import { type TrainingDayContext } from '@/types'
-
-const TODAY = new Date().toISOString().slice(0, 10)
-type QuickMode = Extract<TrainingDayContext['sportType'], 'strength' | 'mma' | 'cardio' | 'rest'>
+import { useDayContext } from '@/hooks/useDayContext'
+import { useDaySummary } from '@/hooks/useDaySummary'
+import { TargetCalculation } from '@/components/targets/TargetCalculation'
+import { resolvePreset } from '@/services/sportsPeriodizationService'
+import { contextForMode } from '@/services/plannedDay'
+import { useToday } from '@/hooks/useToday'
+import { toDateKey } from '@/utils/dates'
 
 const defaultBuiltinModes = [
   { key: 'strength', icon: Dumbbell },
@@ -18,58 +21,39 @@ const defaultBuiltinModes = [
   { key: 'rest', icon: MoonStar },
 ] as const
 
-function builtinLabel(t: ReturnType<typeof useT>['t'], key: string): string {
-  const map: Record<string, string> = {
-    strength: t.more.sportStrength,
-    mma: t.more.sportMma,
-    cardio: t.more.sportCardio,
-    rest: t.more.sportRest,
-  }
-  return map[key] ?? key
-}
-
-const defaultContext = (mode: string): TrainingDayContext => ({
-  id: `training-context-${TODAY}`,
-  date: TODAY,
-  sportType: mode,
-  intensity: mode === 'rest' ? 'low' : 'moderate',
-  durationMinutes: mode === 'rest' ? 0 : 60,
-  seasonPhase: mode === 'rest' ? 'recovery' : 'offseason',
-  createdAt: new Date().toISOString(),
-})
-
-export function DailyModeSelector() {
-  const { t } = useT()
+export function DailyModeSelector({ children }: { children?: ReactNode }) {
+  const { t, format } = useT()
+  const labels = getLabels(t)
   const { settings } = useSettings()
-  const existing = useLiveQuery(() => db.trainingContext.where('date').equals(TODAY).first(), [TODAY])
-  const [selected, setSelected] = useState<string>('rest')
+  const today = useToday()
+  const day = useDayContext(today)
 
   const modes = useMemo(() => {
     const configured = settings.trainingModes ?? []
-    return [...configured.map((mode) => ({ key: mode.sportType, label: mode.label, icon: Dumbbell }))]
+    return configured.map((mode) => ({ key: mode.id, label: presetText(t, mode), icon: Dumbbell }))
   }, [settings.trainingModes])
 
-  useEffect(() => {
-    const sportType = existing?.sportType ?? 'rest'
-    setSelected(sportType)
-  }, [existing])
-
-  const current = useMemo(() => existing ?? defaultContext(selected), [existing, selected])
+  const current = day?.context ?? contextForMode(today, 'rest')
+  const preset = resolvePreset(settings.trainingModes, current)
+  const selected = preset?.id ?? current.sportType
+  const summary = useDaySummary(today)
+  const hydrationMl = summary.status === 'ready' ? summary.training?.hydrationMl : preset?.hydrationMl
+  const shown = preset ?? current
 
   async function applyMode(mode: string) {
-    const preset = settings.trainingModes.find((entry) => entry.sportType === mode)
-    const next: TrainingDayContext = {
-      ...defaultContext(mode),
-      customMode: preset,
-    }
-    await db.trainingContext.put(next)
-    setSelected(mode)
+    const date = toDateKey()
+    const chosen = settings.trainingModes.find((entry) => entry.id === mode)
+    const context = contextForMode(date, chosen?.sportType ?? mode)
+    await db.trainingContext.put(chosen
+      ? { ...context, presetId: chosen.id, intensity: chosen.intensity, durationMinutes: chosen.durationMinutes, seasonPhase: chosen.seasonPhase, customMode: chosen }
+      : context)
   }
 
   return (
     <Card>
-      <CardHeader icon={<Dumbbell />} title={t.train.todayMode} />
+      <CardHeader icon={<Dumbbell />} title={children ? t.train.todaySession : t.train.todayMode} />
       <CardContent className="space-y-4">
+        {children}
         <div className="flex flex-wrap gap-2">
           {modes.length > 0 ? modes.map(({ key, label, icon: Icon }) => (
             <Button
@@ -91,16 +75,23 @@ export function DailyModeSelector() {
               onClick={() => void applyMode(key)}
             >
               <Icon className="mr-2 h-4 w-4" />
-              {builtinLabel(t, key)}
+              {labels.sportType[key]}
             </Button>
           ))}
         </div>
 
         <div className="rounded-xl border border-line bg-surface-0 p-3 text-sm text-ink-mid">
-          <div className="font-medium text-ink-hi">{current.sportType === 'rest' ? t.train.restDay : `${t.train.todayPrefix} ${current.sportType}`}</div>
+          <div className="font-medium text-ink-hi">{(preset?.sportType ?? current.sportType) === 'rest' ? t.train.restDay : `${t.train.todayPrefix} ${preset ? presetText(t, preset) : labelOf(labels.sportType, current.sportType)}`}</div>
           <div className="mt-1 text-xs text-ink-mid">
-            {t.train.modeMinutes.replace('{minutes}', String(current.durationMinutes)).replace('{intensity}', current.intensity).replace('{phase}', current.seasonPhase)}
+            {t.train.modeMinutes.replace('{minutes}', String(shown.durationMinutes)).replace('{intensity}', labels.intensity[shown.intensity]).replace('{phase}', labels.phase[shown.seasonPhase])}
           </div>
+          {hydrationMl ? <div className="mt-1 text-xs">{t.targets.hydration.replace('{ml}', format.energy(hydrationMl))}</div> : null}
+          <div className="mt-1"><TargetCalculation summary={summary} /></div>
+          {day?.isManual && day.hasPlan ? (
+            <Button type="button" size="sm" variant="ghost" className="mt-2" onClick={() => void db.trainingContext.where('date').equals(toDateKey()).delete()}>
+              {t.train.backToPlan}
+            </Button>
+          ) : null}
         </div>
       </CardContent>
     </Card>

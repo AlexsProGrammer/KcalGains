@@ -266,18 +266,18 @@ More > Developer is visible in the production app. "Clear database" deleted all 
 - **M26. The storage warning takes space on most pages [Tested].** It fills three lines, cannot be dismissed and offers no action. Request storage automatically, show the message once, and link to backup.
 - **M27. Keyboard and screen readers [Tested/Code].** Escape does not close the weight dialog, and no dialog keeps or restores focus. Radix Dialog is already installed; use it for all dialogs.
 - **M28. Two visual styles [Tested/Code].** 47 files use fixed `slate`/`emerald` colours (455 places). Food, scanner and AI dialogs look blue-grey and ignore the accent colour. Replace them with the design tokens.
-- **M29. Install banner [Code].** On Android it can appear when installing is not possible, so the button does nothing. Closing it is not remembered.
+- **M29. Install banner [Code].** On Android it can appear when installing is not possible, so the button does nothing. Closing it is not remembered. *Fixed in 0.7.16.*
 - **M30. Updates may reload the app during input [Code].** `autoUpdate` is on, so the existing "reload" prompt never appears. Switch to prompt mode.
 - **M31. Dates become stale after midnight [Code]** if the app stays open, because "today" is calculated once at start. [DailyModeSelector.tsx:11](src/components/train/DailyModeSelector.tsx#L11)
-- **M32. Slow first load [Tested].** The main file is 1,865 kB (522 kB compressed). Load Progress, scanner, planner and AI only when needed.
+- **M32. Slow first load [Tested].** The main file is 1,865 kB (522 kB compressed). Load Progress, scanner, planner and AI only when needed. *Fixed in 0.7.16.*
 - **M33. Little automatic protection [Tested].** The 11 tests cover no backup, date, workout logger or component behaviour. Most critical findings here would have been caught by a few tests.
 
 ## 5. Low
 
-- **L1. Unused code [Code].** `src/App.tsx`, `trainingPlanGeneratorService`, `volumeCalculatorService`, `DynamicTargetBanner` and parts of `dynamicTargetService`. Remove it, or use the volume helpers for H22.
+- **L1. Unused code [Code].** `src/App.tsx`, `trainingPlanGeneratorService`, `volumeCalculatorService`, `DynamicTargetBanner` and parts of `dynamicTargetService`. Remove it, or use the volume helpers for H22. *Fixed in 0.7.16.*
 - **L2. Root type check does nothing [Code].** `tsc --noEmit` on the root config checks no files; use `tsc -b --noEmit`.
-- **L3. Android workflow [Code].** It needs `capacitor.config.ts` and an `android/` folder that do not exist, so it will fail on version tags.
-- **L4. Direct links on GitHub Pages [Code].** There is no `404.html`, so opening `/train` directly may show a 404 before the PWA is installed.
+- **L3. Android workflow [Code].** It needs `capacitor.config.ts` and an `android/` folder that do not exist, so it will fail on version tags. *Fixed in 0.7.16.*
+- **L4. Direct links on GitHub Pages [Code].** There is no `404.html`, so opening `/train` directly may show a 404 before the PWA is installed. *Fixed in 0.7.16.*
 - **L5. Raw internal words [Tested].** "strength", "offseason" and "low intensity" are shown as stored. Use readable, translated labels.
 - **L6. Cut-off labels [Tested].** "CALORIES", "PROTEIN" and "TRAININGSEINHEITEN" do not fit their cards on phones.
 - **L7. Header space [Tested].** The GitHub icon has a top spot on every page. It fits better under About.

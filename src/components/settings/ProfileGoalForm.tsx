@@ -1,3 +1,5 @@
+import { getLabels } from '@/i18n/labels'
+import { DecimalTextInput } from '@/components/ui/decimal-input'
 import { Target } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -8,63 +10,25 @@ import { Field, SelectInput, TextInput } from '@/components/ui/field'
 import { useProfile } from '@/hooks/useProfile'
 import { useSettings } from '@/hooks/useSettings'
 import { useT } from '@/i18n'
-import { GOAL_DEFAULT_RATES } from '@/schemas/profile.schema'
-import { resolveMicronutrientTargets } from '@/services/micronutrientTargetService'
-import type { ActivityLevel, BiologicalSex, DietaryPattern, FitnessGoal, SweatType } from '@/types'
-
-function goalLabel(t: ReturnType<typeof useT>['t'], value: FitnessGoal): string {
-  const map: Record<FitnessGoal, string> = {
-    'lose-fat': t.more.goalLoseFat,
-    maintain: t.more.goalMaintain,
-    'gain-muscle': t.more.goalGainMuscle,
-    recomp: t.more.goalRecomp,
-    athletic: t.more.goalAthletic,
-  }
-  return map[value]
-}
-
-function activityLabel(t: ReturnType<typeof useT>['t'], value: ActivityLevel): string {
-  const map: Record<ActivityLevel, string> = {
-    sedentary: t.more.actSedentary,
-    light: t.more.actLight,
-    moderate: t.more.actModerate,
-    active: t.more.actActive,
-    athlete: t.more.actAthlete,
-  }
-  return map[value]
-}
-
-function dietLabel(t: ReturnType<typeof useT>['t'], value: DietaryPattern): string {
-  const map: Record<DietaryPattern, string> = {
-    standard: t.more.dietStandard,
-    ketogenic: t.more.dietKetogenic,
-    diabetic_friendly: t.more.dietDiabetic,
-    low_fodmap: t.more.dietLowFodmap,
-  }
-  return map[value]
-}
-
-function sweatLabel(t: ReturnType<typeof useT>['t'], value: SweatType): string {
-  const map: Record<SweatType, string> = {
-    low: t.more.sweatLow,
-    normal: t.more.sweatNormal,
-    heavy_salty: t.more.sweatHeavy,
-  }
-  return map[value]
-}
+import { ALLERGEN_TAGS } from '@/schemas/food.schema'
+import { GOAL_DEFAULT_RATES, ProfileSchema } from '@/schemas/profile.schema'
+import { usesAutomaticTargets } from '@/services/daySummaryService'
+import { changedMicronutrientTargets, resolveMicronutrientTargets, type MicronutrientKey } from '@/services/micronutrientTargetService'
+import type { ActivityLevel, BiologicalSex, AllergenTag, DietaryPattern, FitnessGoal, TrainingCalories } from '@/types'
+import { showToast } from '@/components/ui/toastStore'
 
 const MICRONUTRIENT_FIELDS = [
-  { key: 'sodiumMg', label: 'Sodium (mg)' },
-  { key: 'potassiumMg', label: 'Potassium (mg)' },
-  { key: 'magnesiumMg', label: 'Magnesium (mg)' },
-  { key: 'calciumMg', label: 'Calcium (mg)' },
-  { key: 'zincMg', label: 'Zinc (mg)' },
-  { key: 'ironMg', label: 'Iron (mg)' },
-  { key: 'seleniumMcg', label: 'Selenium (mcg)' },
-  { key: 'vitaminDMcg', label: 'Vitamin D (mcg)' },
-  { key: 'vitaminB6Mg', label: 'Vitamin B6 (mg)' },
-  { key: 'vitaminB12Mcg', label: 'Vitamin B12 (mcg)' },
-  { key: 'vitaminCMg', label: 'Vitamin C (mg)' },
+  { key: 'sodiumMg', unit: 'mg' },
+  { key: 'potassiumMg', unit: 'mg' },
+  { key: 'magnesiumMg', unit: 'mg' },
+  { key: 'calciumMg', unit: 'mg' },
+  { key: 'zincMg', unit: 'mg' },
+  { key: 'ironMg', unit: 'mg' },
+  { key: 'seleniumMcg', unit: 'µg' },
+  { key: 'vitaminDMcg', unit: 'µg' },
+  { key: 'vitaminB6Mg', unit: 'mg' },
+  { key: 'vitaminB12Mcg', unit: 'µg' },
+  { key: 'vitaminCMg', unit: 'mg' },
 ] as const
 
 function toNumberOrUndefined(value: string): number | undefined {
@@ -74,9 +38,11 @@ function toNumberOrUndefined(value: string): number | undefined {
 
 export function ProfileGoalForm() {
   const navigate = useNavigate()
-  const { t } = useT()
+  const { t, format } = useT()
+  const labels = getLabels(t)
   const { profile, isLoading, saveProfile } = useProfile()
-  const { setSetting } = useSettings()
+  const { settings, setSetting } = useSettings()
+  const automatic = usesAutomaticTargets(settings)
   const [heightCm, setHeightCm] = useState('')
   const [weightKg, setWeightKg] = useState('')
   const [birthYear, setBirthYear] = useState('')
@@ -85,10 +51,12 @@ export function ProfileGoalForm() {
   const [goal, setGoal] = useState<FitnessGoal>('maintain')
   const [goalRate, setGoalRate] = useState('0')
   const [dietaryPattern, setDietaryPattern] = useState<DietaryPattern>('standard')
-  const [sweatType, setSweatType] = useState<SweatType>('normal')
+  const [allergens, setAllergens] = useState<AllergenTag[]>([])
+  const [pickedTraining, setPickedTraining] = useState<TrainingCalories | null>(null)
+  const trainingCalories = pickedTraining ?? settings.trainingCalories ?? 'separate'
+  const [manual, setManual] = useState({ calories: '', protein: '', carbs: '', fat: '' })
   const [budgetPerDay, setBudgetPerDay] = useState('')
-  const [micronutrientTargets, setMicronutrientTargets] = useState<Record<string, number>>({})
-  const [message, setMessage] = useState<string | null>(null)
+  const [micronutrientTargets, setMicronutrientTargets] = useState<Partial<Record<MicronutrientKey, string>>>({})
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -101,13 +69,16 @@ export function ProfileGoalForm() {
     setGoal(profile.goal)
     setGoalRate(profile.goalRateKgPerWeek.toString())
     setDietaryPattern(profile.dietaryPattern ?? 'standard')
-    setSweatType(profile.sweatType ?? 'normal')
+    setAllergens(profile.allergens)
+    setManual({
+      calories: String(profile.targetCalories),
+      protein: String(profile.targetMacros.protein),
+      carbs: String(profile.targetMacros.carbs),
+      fat: String(profile.targetMacros.fat),
+    })
     setBudgetPerDay(profile.budgetPerDay?.toString() ?? '')
-    setMicronutrientTargets(
-      Object.fromEntries(
-        MICRONUTRIENT_FIELDS.map((field) => [field.key, resolveMicronutrientTargets(profile)[field.key] ?? 0]),
-      ),
-    )
+    // Only changed values are filled in; empty fields show the default.
+    setMicronutrientTargets(Object.fromEntries(Object.entries(profile.micronutrientTargets ?? {}).map(([key, value]) => [key, String(value)])))
   }, [isLoading, profile])
 
   function selectGoal(nextGoal: FitnessGoal) {
@@ -117,30 +88,47 @@ export function ProfileGoalForm() {
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    setMessage(null)
     setError(null)
 
-    try {
-      await saveProfile({
-        heightCm: toNumberOrUndefined(heightCm),
-        weightKg: toNumberOrUndefined(weightKg),
-        birthYear: toNumberOrUndefined(birthYear),
-        sex: sex === '' ? undefined : sex,
-        activityLevel,
-        goal,
-        dietaryPattern,
-        sweatType,
-        budgetPerDay: toNumberOrUndefined(budgetPerDay),
-        micronutrientTargets: Object.fromEntries(
-          MICRONUTRIENT_FIELDS.map((field) => [field.key, Number(micronutrientTargets[field.key] ?? resolveMicronutrientTargets(profile)[field.key] ?? 0)]),
-        ),
-        goalRateKgPerWeek: Number(goalRate) || 0,
-      })
-      setMessage(t.more.profileSaved)
-    } catch {
-      setError(t.more.profileError)
+    const manualValues = {
+      targetCalories: Number(manual.calories),
+      targetMacros: { protein: Number(manual.protein), carbs: Number(manual.carbs), fat: Number(manual.fat) },
     }
+    const entered = Object.fromEntries(
+      Object.entries(micronutrientTargets).filter(([, value]) => value.trim() !== '').map(([key, value]) => [key, Number(value)]),
+    )
+    const updates = {
+      heightCm: toNumberOrUndefined(heightCm),
+      weightKg: toNumberOrUndefined(weightKg),
+      birthYear: toNumberOrUndefined(birthYear),
+      sex: sex === '' ? undefined : sex,
+      activityLevel: trainingCalories === 'separate' && activityLevel === 'athlete' ? 'active' as const : activityLevel,
+      goal,
+      dietaryPattern,
+      allergens,
+      budgetPerDay: toNumberOrUndefined(budgetPerDay),
+      micronutrientTargets: changedMicronutrientTargets(entered, sex === '' ? undefined : sex),
+      goalRateKgPerWeek: Number(goalRate) || 0,
+      ...(automatic ? {} : manualValues),
+    }
+
+    if (!ProfileSchema.safeParse({ ...profile, ...updates }).success) {
+      setError(t.targets.profileInvalid)
+      return
+    }
+
+    await saveProfile(updates)
+    if (pickedTraining) {
+      await setSetting('trainingCalories', pickedTraining)
+      await setSetting('trainingCaloriesNotice', false)
+    }
+    showToast(t.more.profileSaved)
   }
+
+  const macroCalories = Math.round(Number(manual.protein) * 4 + Number(manual.carbs) * 4 + Number(manual.fat) * 9)
+  const macrosFit = Math.abs(macroCalories - Number(manual.calories)) <= Number(manual.calories) * 0.1
+  const microDefaults = resolveMicronutrientTargets({ sex: sex === '' ? undefined : sex })
+  const levels: ActivityLevel[] = trainingCalories === 'separate' ? ['sedentary', 'light', 'moderate', 'active'] : ['sedentary', 'light', 'moderate', 'active', 'athlete']
 
   return (
     <Card>
@@ -149,10 +137,10 @@ export function ProfileGoalForm() {
         <form className="space-y-4" onSubmit={(event) => void submit(event)}>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label={t.more.heightCm}>
-              <TextInput type="number" min="80" max="260" step="0.5" value={heightCm} onChange={(event) => setHeightCm(event.target.value)} placeholder="180" />
+              <DecimalTextInput value={heightCm} onText={setHeightCm} placeholder="180" />
             </Field>
             <Field label={t.more.weightKg} hint={t.more.weightUsedHint}>
-              <TextInput type="number" min="30" max="350" step="0.1" value={weightKg} onChange={(event) => setWeightKg(event.target.value)} placeholder="80.0" />
+              <DecimalTextInput value={weightKg} onText={setWeightKg} placeholder={format.bodyWeight(80)} />
             </Field>
             <Field label={t.more.birthYear}>
               <TextInput type="number" min="1900" max={new Date().getFullYear()} step="1" value={birthYear} onChange={(event) => setBirthYear(event.target.value)} placeholder="1995" />
@@ -164,61 +152,96 @@ export function ProfileGoalForm() {
                 <option value="female">{t.more.female}</option>
               </SelectInput>
             </Field>
-            <Field label={t.more.activityLevel}>
-              <SelectInput value={activityLevel} onChange={(event) => setActivityLevel(event.target.value as ActivityLevel)}>
-                {(['sedentary', 'light', 'moderate', 'active', 'athlete'] as ActivityLevel[]).map((option) => (
-                  <option key={option} value={option}>{activityLabel(t, option)}</option>
+            <Field label={trainingCalories === 'separate' ? t.targets.dailyActivityLabel : t.more.activityLevel}>
+              <SelectInput value={trainingCalories === 'separate' && activityLevel === 'athlete' ? 'active' : activityLevel} onChange={(event) => setActivityLevel(event.target.value as ActivityLevel)}>
+                {levels.map((option) => (
+                  <option key={option} value={option}>{trainingCalories === 'separate' ? t.targets.dailyActivity[option] : labels.activity[option]}</option>
                 ))}
+              </SelectInput>
+            </Field>
+            <Field label={t.targets.trainingCalories}>
+              <SelectInput value={trainingCalories} onChange={(event) => setPickedTraining(event.target.value as TrainingCalories)}>
+                <option value="separate">{t.targets.trainingSeparate}</option>
+                <option value="included">{t.targets.trainingIncluded}</option>
               </SelectInput>
             </Field>
             <Field label={t.more.goal}>
               <SelectInput value={goal} onChange={(event) => selectGoal(event.target.value as FitnessGoal)}>
                 {(['lose-fat', 'maintain', 'gain-muscle', 'recomp', 'athletic'] as FitnessGoal[]).map((option) => (
-                  <option key={option} value={option}>{goalLabel(t, option)}</option>
+                  <option key={option} value={option}>{labels.goal[option]}</option>
                 ))}
               </SelectInput>
             </Field>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2">
+          {automatic && profile.measuredTdee ? (
+            <p className="text-xs text-ink-mid">{t.targets.measuredInUse.replace('{kcal}', format.energy(profile.measuredTdee.kcal))}</p>
+          ) : null}
+
+          {automatic ? null : (
+            <div className="rounded-xl border border-line bg-surface-1 p-3">
+              <div className="mb-3 text-xs font-semibold uppercase tracking-[0.12em] text-ink-low">{t.targets.manualTitle}</div>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                {([['calories', t.common.calories], ['protein', t.food.protein], ['carbs', t.food.carbs], ['fat', t.food.fat]] as const).map(([key, label]) => (
+                  <Field key={key} label={label}>
+                    <DecimalTextInput value={manual[key]} onText={(text) => setManual((current) => ({ ...current, [key]: text }))} />
+                  </Field>
+                ))}
+              </div>
+              {macrosFit ? null : <p className="mt-2 text-xs text-warning">{t.targets.manualHint.replace('{calories}', format.energy(macroCalories))}</p>}
+            </div>
+          )}
+
+          <div className="space-y-3 rounded-xl border border-line bg-surface-1 p-3">
+            <div className="text-xs font-semibold uppercase tracking-[0.12em] text-ink-low">{t.more.healthConstraints}</div>
             <Field label={t.more.dietPattern}>
               <SelectInput value={dietaryPattern} onChange={(event) => setDietaryPattern(event.target.value as DietaryPattern)}>
-                {(['standard', 'ketogenic', 'diabetic_friendly', 'low_fodmap'] as DietaryPattern[]).map((option) => (
-                  <option key={option} value={option}>{dietLabel(t, option)}</option>
+                {(['standard', 'ketogenic', 'diabetic_friendly', 'low_fodmap'] as DietaryPattern[]).filter((option) => option !== 'low_fodmap' || dietaryPattern === option).map((option) => (
+                  <option key={option} value={option}>{labels.diet[option]}</option>
                 ))}
               </SelectInput>
             </Field>
-            <Field label={t.more.sweatType}>
-              <SelectInput value={sweatType} onChange={(event) => setSweatType(event.target.value as SweatType)}>
-                {(['low', 'normal', 'heavy_salty'] as SweatType[]).map((option) => (
-                  <option key={option} value={option}>{sweatLabel(t, option)}</option>
+            <div>
+              <div className="mb-2 text-xs font-medium uppercase tracking-[0.08em] text-ink-low">{t.more.allergens}</div>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                {ALLERGEN_TAGS.map((option) => (
+                  <label key={option} className="flex items-center gap-2 rounded-md border border-line bg-surface-0 px-2 py-2 text-sm text-ink-hi">
+                    <input
+                      type="checkbox"
+                      checked={allergens.includes(option)}
+                      onChange={() => setAllergens((current) => (current.includes(option) ? current.filter((item) => item !== option) : [...current, option]))}
+                      className="h-4 w-4 accent-accent"
+                    />
+                    <span>{t.allergen[option]}</span>
+                  </label>
                 ))}
-              </SelectInput>
-            </Field>
+              </div>
+            </div>
+            <p className="text-xs text-ink-low">{t.more.allergenDisclaimer}</p>
+            {dietaryPattern === 'low_fodmap' ? <p className="text-xs text-warning">{t.more.lowFodmapWarning}</p> : null}
           </div>
 
           <Field label={t.more.dailyBudget} hint={t.more.dailyBudgetHint}>
-            <TextInput type="number" min="0" step="1" value={budgetPerDay} onChange={(event) => setBudgetPerDay(event.target.value)} placeholder="15" />
+            <DecimalTextInput value={budgetPerDay} onText={setBudgetPerDay} placeholder="15" />
           </Field>
 
           <div className="rounded-xl border border-line bg-surface-1 p-3">
             <div className="mb-3 text-xs font-semibold uppercase tracking-[0.12em] text-ink-low">{t.more.micronutrientTargets}</div>
             <div className="grid gap-3 sm:grid-cols-2">
               {MICRONUTRIENT_FIELDS.map((field) => (
-                <Field key={field.key} label={field.label}>
-                  <TextInput
-                    type="number"
-                    min="0"
-                    step={field.key.includes('Mcg') || field.key.includes('vitamin') ? '0.1' : '1'}
-                    value={micronutrientTargets[field.key] ?? resolveMicronutrientTargets(profile)[field.key] ?? 0}
-                    onChange={(event) => setMicronutrientTargets((current) => ({ ...current, [field.key]: Number(event.target.value || 0) }))}
+                <Field key={field.key} label={`${t.micro[field.key]} (${field.unit})`}>
+                  <DecimalTextInput
+                    value={micronutrientTargets[field.key] ?? ''}
+                    placeholder={format.input(microDefaults[field.key])}
+                    onText={(text) => setMicronutrientTargets((current) => ({ ...current, [field.key]: text }))}
                   />
                 </Field>
               ))}
             </div>
+            <Button type="button" variant="ghost" size="sm" className="mt-2" onClick={() => setMicronutrientTargets({})}>{t.targets.resetMicros}</Button>
           </div>
 
-          <Field label={t.more.targetRate.replace('{value}', `${Number(goalRate) > 0 ? '+' : ''}${Number(goalRate).toFixed(2)}`)} hint={t.more.targetRateHint}>
+          <Field label={t.more.targetRate.replace('{value}', format.signed(Number(goalRate)))} hint={t.more.targetRateHint}>
             <input
               type="range"
               min="-1.5"
@@ -236,7 +259,7 @@ export function ProfileGoalForm() {
               {t.more.openSetupWizard}
             </Button>
           </div>
-          {message ? <Alert variant="success">{message}</Alert> : null}
+          
           {error ? <Alert variant="error">{error}</Alert> : null}
         </form>
       </CardContent>

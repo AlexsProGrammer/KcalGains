@@ -18,17 +18,17 @@ export function FoodSearchInput({ query, onQueryChange, onRemoteSearch, onScan, 
     <div>
       <div className="flex items-center gap-2">
         <div className="relative min-w-0 flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" aria-hidden="true" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-low" aria-hidden="true" />
           <input
             value={query}
             onChange={(event) => onQueryChange(event.target.value)}
             placeholder={t.food.searchPlaceholder}
             aria-label={t.food.searchLabel}
-            className="min-h-11 w-full rounded-md border border-slate-700 bg-slate-950/70 pl-10 pr-10 text-sm text-slate-100 outline-none placeholder:text-slate-600 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-400/20"
+            className="min-h-11 w-full rounded-md border border-line bg-surface-0/70 pl-10 pr-10 text-sm text-ink-hi outline-none placeholder:text-ink-low focus:border-accent focus:ring-2 focus:ring-accent/20"
           />
-          {query ? <button type="button" onClick={() => onQueryChange('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-200" aria-label={t.food.clearSearch}><X className="h-4 w-4" aria-hidden="true" /></button> : null}
+          {query ? <button type="button" onClick={() => onQueryChange('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-low hover:text-ink-hi" aria-label={t.food.clearSearch}><X className="h-4 w-4" aria-hidden="true" /></button> : null}
         </div>
-        <span className="hidden items-center gap-1 text-xs text-slate-500 sm:flex" title={isOnline ? t.common.online : t.common.offlineShort}>
+        <span className="hidden items-center gap-1 text-xs text-ink-low sm:flex" title={isOnline ? t.common.online : t.common.offlineShort}>
           {isOnline ? <Wifi className="h-4 w-4 text-accent-text" aria-hidden="true" /> : <WifiOff className="h-4 w-4 text-warning" aria-hidden="true" />}
         </span>
       </div>

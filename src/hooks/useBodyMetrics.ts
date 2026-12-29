@@ -1,45 +1,32 @@
-import { useLiveQuery } from 'dexie-react-hooks'
-import { db } from '@/db'
-import { ProfileSchema } from '@/schemas/profile.schema'
+import { useDayData } from '@/hooks/useDaySummary'
+import { summarizeDay } from '@/services/daySummaryService'
 import { calculateEnergyNeeds } from '@/services/energyNeedsService'
+import { getWeightForDate } from '@/services/weightService'
 import { bmiCategory, calculateBMI, idealWeightRange } from '@/utils/bodyMetrics'
-import type { Profile } from '@/types'
-
-const fallbackProfile: Profile = ProfileSchema.parse({
-  id: 'default-profile',
-  targetCalories: 2000,
-  targetMacros: { protein: 150, carbs: 200, fat: 65 },
-  weightKg: 75,
-  heightCm: 175,
-  activityLevel: 'moderate',
-  goal: 'maintain',
-  goalRateKgPerWeek: 0,
-})
 
 export function useBodyMetrics() {
-  const profile = useLiveQuery(async () => (await db.profile.toCollection().first()) ?? fallbackProfile, [])
-  const settings = useLiveQuery(() => db.settings.get('app-settings'), [])
-  const latestWeightEntry = useLiveQuery(() => db.weightLogs.orderBy('date').reverse().first(), [])
-
-  const activeWeightKg =
-    settings && settings.autoWeightFromLogs && latestWeightEntry
-      ? latestWeightEntry.weightKg
-      : profile?.weightKg ?? fallbackProfile.weightKg ?? 75
-
-  const heightCm = profile?.heightCm ?? fallbackProfile.heightCm ?? 175
-  const bmi = calculateBMI(activeWeightKg, heightCm)
-  const idealRange = idealWeightRange(heightCm)
-  const energy = calculateEnergyNeeds(profile ?? fallbackProfile, activeWeightKg)
+  const data = useDayData()
+  const profile = data?.profile ?? null
+  const weightKg = data ? getWeightForDate(data.weights, profile, data.settings, data.today) : undefined
+  const heightCm = profile?.heightCm
+  const bmi = weightKg && heightCm ? calculateBMI(weightKg, heightCm) : undefined
+  const summary = data ? summarizeDay(data, data.today) : undefined
+  const energy = profile && profile.birthYear && profile.sex && weightKg && heightCm
+    ? calculateEnergyNeeds(profile, weightKg, data?.settings.trainingCalories ?? 'separate')
+    : undefined
 
   return {
-    profile: profile ?? fallbackProfile,
-    settings,
-    latestWeightEntry,
-    weightKg: activeWeightKg,
+    isLoading: data === undefined,
+    profile,
+    trainingCalories: data?.settings.trainingCalories ?? 'separate',
+    weightKg,
     heightCm,
     bmi,
-    bmiLabel: bmiCategory(bmi),
-    idealRange,
-    ...energy,
+    bmiLabel: bmi === undefined ? undefined : bmiCategory(bmi),
+    idealRange: heightCm ? idealWeightRange(heightCm) : undefined,
+    bmr: energy?.bmr,
+    tdee: energy?.tdee,
+    /** Today's target, the same as everywhere else. */
+    todayCalories: summary?.status === 'ready' ? summary.target.calories : undefined,
   }
 }

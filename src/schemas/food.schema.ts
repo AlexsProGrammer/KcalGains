@@ -1,7 +1,12 @@
 import { z } from 'zod'
 
-export const AllergenTagSchema = z.enum(['gluten', 'lactose', 'nuts', 'soy', 'eggs', 'fish', 'fructose'])
+// `lactose` also stands for milk allergy and is labelled "Milk / lactose".
+export const AllergenTagSchema = z.enum(['gluten', 'lactose', 'nuts', 'peanuts', 'soy', 'eggs', 'fish', 'shellfish', 'sesame', 'fructose'])
 export type AllergenTag = z.infer<typeof AllergenTagSchema>
+export const ALLERGEN_TAGS = AllergenTagSchema.options
+
+/** `unknown` means the allergen list may be incomplete. */
+export const AllergenStatusSchema = z.enum(['known', 'unknown'])
 
 const LEGACY_MICRONUTRIENT_ALIASES = {
   sodium: 'sodiumMg',
@@ -102,6 +107,7 @@ export const AdditionalFoodMetadataSchema = z.object({
 export const FoodSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
+  nameEn: z.string().min(1).optional(),
   brand: z.string().min(1).optional(),
   barcode: z.string().min(1).optional(),
   servingSize: z.number().nonnegative(),
@@ -112,6 +118,7 @@ export const FoodSchema = z.object({
   fiber: z.number().nonnegative().default(0),
   micros: MicronutrientSchema.optional(),
   allergenTags: z.array(AllergenTagSchema).default([]),
+  allergenStatus: AllergenStatusSchema.default('unknown'),
   price: z.number().nonnegative().optional(),
   costPer100g: z.number().nonnegative().optional(),
   currency: z.string().optional(),
@@ -119,4 +126,5 @@ export const FoodSchema = z.object({
   notes: z.string().optional(),
   isCustom: z.boolean(),
   createdAt: z.string().datetime().or(z.string()),
+  updatedAt: z.string().optional(),
 }).passthrough()

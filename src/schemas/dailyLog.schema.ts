@@ -10,4 +10,17 @@ export const DailyLogSchema = z.object({
   caloriesConsumed: z.number().nonnegative().optional(),
   weightKg: z.number().positive().optional(),
   notes: z.string().optional(),
+  /** How the target came about. Missing in logs from older versions. */
+  baseCalories: z.number().nonnegative().optional(),
+  tdee: z.number().nonnegative().optional(),
+  training: z
+    .object({
+      presetId: z.string(),
+      label: z.string(),
+      kcal: z.number(),
+      sodiumMg: z.number(),
+      potassiumMg: z.number(),
+      hydrationMl: z.number(),
+    })
+    .optional(),
 })

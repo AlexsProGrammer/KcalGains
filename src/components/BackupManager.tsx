@@ -1,6 +1,7 @@
 import { Check, Copy, Download, FileJson, Sparkles, Upload } from 'lucide-react'
 import { useRef, useState, type DragEvent } from 'react'
-import { useBackup } from '@/hooks/useBackup'
+import { BackupPreview } from '@/components/BackupPreview'
+import { useBackup, useBackupLabels } from '@/hooks/useBackup'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
@@ -8,7 +9,13 @@ import { Field, SelectInput } from '@/components/ui/field'
 import { copyToClipboard } from '@/services/clipboardService'
 import { useT } from '@/i18n'
 import { extractJsonFromText } from '@/services/aiResponseParserService'
-import { DEFAULT_BACKUP_SELECTION, type BackupSelection, type ImportMode } from '@/services/backupService'
+import {
+  BACKUP_SECTIONS,
+  DEFAULT_BACKUP_SELECTION,
+  type BackupSectionName,
+  type BackupSelection,
+  type ImportMode,
+} from '@/services/backupService'
 import { generateBackupImportPrompt } from '@/services/promptSynthesizerService'
 
 export function BackupManager() {
@@ -20,29 +27,16 @@ export function BackupManager() {
   const [sourceText, setSourceText] = useState('')
   const [responseText, setResponseText] = useState('')
   const [copied, setCopied] = useState(false)
-  const [pasteError, setPasteError] = useState<string | null>(null)
-  const { error, exportBackup, importBackup, isLoading, successMessage, summary, validationIssues } = useBackup()
+  const [pasteError, setPasteError] = useState<'noJson' | 'incompleteJson' | null>(null)
+  const { cancelImport, error, exportBackup, importPreview, isLoading, loadBackup, preview, successMessage, summary } = useBackup()
+  const labels = useBackupLabels()
 
-  const BACKUP_TABLE_LABELS: Record<keyof typeof DEFAULT_BACKUP_SELECTION, string> = {
-    foods: t.more.tableFoods,
-    meals: t.more.tableMeals,
-    workouts: t.more.tableWorkouts,
-    dailyLogs: t.more.tableDailyLogs,
-    profile: t.more.tableProfile,
-    settings: t.more.tableSettings,
-    exerciseDefinitions: t.more.tableExercises,
-    trainingContext: t.more.tableContext,
-    trainingPlans: t.more.tablePlans,
-  }
-
-  function updateSelection(table: keyof typeof DEFAULT_BACKUP_SELECTION, nextValue: boolean) {
-    setSelection((current) => ({ ...current, [table]: nextValue }))
+  function updateSelection(section: BackupSectionName, nextValue: boolean) {
+    setSelection((current) => ({ ...current, [section]: nextValue }))
   }
 
   async function handleFile(file: File | undefined) {
-    if (file) {
-      await importBackup(file, mode, selection)
-    }
+    if (file) await loadBackup(file)
   }
 
   async function copyImportPrompt() {
@@ -57,13 +51,16 @@ export function BackupManager() {
     try {
       json = extractJsonFromText(responseText)
     } catch (extractError) {
-      setPasteError(extractError instanceof Error ? extractError.message : 'No JSON found in the response.')
+      const code = extractError instanceof Error && extractError.message === 'incompleteJson' ? 'incompleteJson' : 'noJson'
+      setPasteError(code)
       return
     }
 
-    const file = new File([json], 'ai-import.json', { type: 'application/json' })
-    const result = await importBackup(file, mode, selection)
-    if (result.success) setResponseText('')
+    await loadBackup(new File([json], 'ai-import.json', { type: 'application/json' }))
+  }
+
+  async function confirmImport() {
+    if (await importPreview(mode, selection)) setResponseText('')
   }
 
   function handleDrop(event: DragEvent<HTMLDivElement>) {
@@ -87,17 +84,17 @@ export function BackupManager() {
             <option value="overwrite">{t.more.overwriteOpt}</option>
           </SelectInput>
         </Field>
-        <div className="mt-4 rounded-lg border border-slate-800 bg-slate-950/40 p-3">
-          <div className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-slate-400">{t.more.backupContents}</div>
+        <div className="mt-4 rounded-lg border border-line bg-surface-0/40 p-3">
+          <div className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-ink-mid">{t.more.backupContents}</div>
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            {Object.entries(BACKUP_TABLE_LABELS).map(([table, label]) => (
-              <label key={table} className="flex items-center gap-2 rounded-md border border-slate-800 bg-slate-950/60 px-2 py-2 text-sm text-slate-200">
+            {BACKUP_SECTIONS.map((section) => (
+              <label key={section} className="flex items-center gap-2 rounded-md border border-line bg-surface-0/60 px-2 py-2 text-sm text-ink-hi">
                 <input
                   type="checkbox"
-                  checked={Boolean(selection[table as keyof typeof DEFAULT_BACKUP_SELECTION])}
-                  onChange={(event) => updateSelection(table as keyof typeof DEFAULT_BACKUP_SELECTION, event.target.checked)}
+                  checked={Boolean(selection[section])}
+                  onChange={(event) => updateSelection(section, event.target.checked)}
                 />
-                {label}
+                {labels[section]}
               </label>
             ))}
           </div>
@@ -123,7 +120,7 @@ export function BackupManager() {
           />
         </div>
         <div
-          className={`mt-4 rounded-md border border-dashed px-4 py-5 text-center text-sm transition-colors ${isDragging ? 'border-accent/40 bg-accent/10 text-accent-text' : 'border-slate-700 text-slate-500'}`}
+          className={`mt-4 rounded-md border border-dashed px-4 py-5 text-center text-sm transition-colors ${isDragging ? 'border-accent/40 bg-accent/10 text-accent-text' : 'border-line text-ink-low'}`}
           onDragEnter={(event) => {
             event.preventDefault()
             setIsDragging(true)
@@ -136,11 +133,11 @@ export function BackupManager() {
         </div>
 
         <div className="mt-5 rounded-md border border-accent/30 bg-accent/5 p-4">
-          <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-100">
+          <h3 className="flex items-center gap-2 text-sm font-semibold text-ink-hi">
             <Sparkles className="h-4 w-4 text-accent-text" aria-hidden="true" />
             {t.more.aiImportTitle}
           </h3>
-          <p className="mt-1 text-xs text-slate-400">
+          <p className="mt-1 text-xs text-ink-mid">
             {t.more.aiImportDesc}
           </p>
 
@@ -151,8 +148,8 @@ export function BackupManager() {
                 setSourceText(event.target.value)
                 setCopied(false)
               }}
-              placeholder={'2026-08-20 breakfast: 80g oats, 250ml milk, 1 banana\n2026-08-20 lunch: 150g chicken, 200g rice'}
-              className="min-h-24 w-full rounded-md border border-slate-700 bg-slate-950 p-3 text-xs text-slate-100 outline-none focus:border-emerald-400"
+              placeholder={t.ai.importExample}
+              className="min-h-24 w-full rounded-md border border-line bg-surface-0 p-3 text-xs text-ink-hi outline-none focus:border-accent"
             />
           </Field>
 
@@ -162,7 +159,7 @@ export function BackupManager() {
               {t.more.copyImportPrompt}
             </Button>
             {copied ? (
-              <span className="flex items-center gap-1 text-xs text-emerald-300">
+              <span className="flex items-center gap-1 text-xs text-success">
                 <Check className="h-4 w-4" aria-hidden="true" />
                 {t.more.copied}
               </span>
@@ -174,7 +171,7 @@ export function BackupManager() {
               value={responseText}
               onChange={(event) => setResponseText(event.target.value)}
               placeholder='{ "version": 1, "exportedAt": "...", "foods": [...] }'
-              className="min-h-24 w-full rounded-md border border-slate-700 bg-slate-950 p-3 font-mono text-xs text-slate-100 outline-none focus:border-emerald-400"
+              className="min-h-24 w-full rounded-md border border-line bg-surface-0 p-3 font-mono text-xs text-ink-hi outline-none focus:border-accent"
             />
           </Field>
 
@@ -187,23 +184,33 @@ export function BackupManager() {
             onClick={() => void importPastedResponse()}
           >
             <Upload className="mr-2 h-4 w-4" aria-hidden="true" />
-            {t.more.importPasted.replace('{mode}', mode)}
+            {t.more.importPasted.replace('{mode}', mode === 'merge' ? t.more.mergeShort : t.more.overwriteShort)}
           </Button>
 
-          {pasteError ? <Alert className="mt-3" variant="warning">{pasteError}</Alert> : null}
+          {pasteError ? <Alert className="mt-3" variant="warning">{t.ai.errors[pasteError]}</Alert> : null}
         </div>
+        {preview ? (
+          <BackupPreview
+            preview={preview}
+            mode={mode}
+            selection={selection}
+            disabled={isLoading}
+            onImport={() => void confirmImport()}
+            onCancel={cancelImport}
+          />
+        ) : null}
         {successMessage ? <Alert className="mt-4" variant="success">{successMessage}</Alert> : null}
         {summary ? (
-          <div className="mt-3 overflow-hidden rounded-md border border-slate-800">
-            <div className="grid grid-cols-4 gap-2 border-b border-slate-800 px-3 py-2 text-xs uppercase tracking-wide text-slate-500">
+          <div className="mt-3 overflow-hidden rounded-md border border-line">
+            <div className="grid grid-cols-4 gap-2 border-b border-line px-3 py-2 text-xs uppercase tracking-wide text-ink-low">
               <span>{t.more.tableCol}</span>
               <span>{t.more.addedCol}</span>
               <span>{t.more.updatedCol}</span>
               <span>{t.more.skippedCol}</span>
             </div>
             {Object.entries(summary).map(([table, counts]) => (
-              <div key={table} className="grid grid-cols-4 gap-2 border-b border-slate-800 px-3 py-2 text-sm text-slate-300 last:border-0">
-                <span>{table}</span>
+              <div key={table} className="grid grid-cols-4 gap-2 border-b border-line px-3 py-2 text-sm text-ink-mid last:border-0">
+                <span>{labels[table as BackupSectionName]}</span>
                 <span>{counts.added}</span>
                 <span>{counts.updated}</span>
                 <span>{counts.skipped}</span>
@@ -214,15 +221,6 @@ export function BackupManager() {
         {error ? (
           <Alert className="mt-4" variant="error" title={t.more.backupErrorTitle}>
             <p>{error}</p>
-            {validationIssues.length > 0 ? (
-              <ul className="mt-2 list-disc pl-5">
-                {validationIssues.map((issue, index) => (
-                  <li key={`${issue.path.join('.')}-${index}`}>
-                    {issue.path.length > 0 ? `${issue.path.join('.')}: ` : ''}{issue.message}
-                  </li>
-                ))}
-              </ul>
-            ) : null}
           </Alert>
         ) : null}
       </CardContent>

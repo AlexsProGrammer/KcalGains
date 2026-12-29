@@ -1,7 +1,7 @@
+import { getLabels, labelOf, presetText } from '@/i18n/labels'
 import { useEffect, useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Dumbbell, Pencil, Plus, Trash2, X } from 'lucide-react'
-import { Alert } from '@/components/ui/alert'
+import { Dumbbell, Pencil, Plus, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Field, SelectInput, TextInput } from '@/components/ui/field'
@@ -11,6 +11,11 @@ import { ExerciseDefinitionSchema } from '@/schemas/workout.schema'
 import { useSettings } from '@/hooks/useSettings'
 import { useT } from '@/i18n'
 import type { ExerciseDefinition } from '@/types'
+import { Dialog, DialogClose } from '@/components/ui/dialog'
+import { showToast } from '@/components/ui/toastStore'
+import { getSettings, updateSettings } from '@/db/settingsRepository'
+import { deleteWithUndo, UNDO_DURATION_MS } from '@/services/deleteWithUndo'
+import { presetCarbs } from '@/services/sportsPeriodizationService'
 
 type TrainingModeDraft = {
   id: string
@@ -62,51 +67,6 @@ const emptyExercise: ExerciseDraft = {
   defaultRestSeconds: 60,
 }
 
-function sportLabel(t: ReturnType<typeof useT>['t'], value: string): string {
-  const map: Record<string, string> = {
-    strength: t.more.sportStrength,
-    hypertrophy: t.more.sportHypertrophy,
-    cardio: t.more.sportCardio,
-    mma: t.more.sportMma,
-    combat_sport: t.more.sportCombat,
-    endurance: t.more.sportEndurance,
-    rest: t.more.sportRest,
-  }
-  return map[value] ?? value
-}
-
-function intensityLabel(t: ReturnType<typeof useT>['t'], value: string): string {
-  const map: Record<string, string> = {
-    low: t.more.intensityLow,
-    moderate: t.more.intensityModerate,
-    high: t.more.intensityHigh,
-  }
-  return map[value] ?? value
-}
-
-function phaseLabel(t: ReturnType<typeof useT>['t'], value: string): string {
-  const map: Record<string, string> = {
-    offseason: t.more.phaseOffseason,
-    competition_prep: t.more.phaseCompetitionPrep,
-    competition: t.more.phaseCompetition,
-    recovery: t.more.phaseRecovery,
-  }
-  return map[value] ?? value
-}
-
-function categoryLabel(t: ReturnType<typeof useT>['t'], value: string): string {
-  const map: Record<string, string> = {
-    chest: t.more.catChest,
-    back: t.more.catBack,
-    legs: t.more.catLegs,
-    shoulders: t.more.catShoulders,
-    arms: t.more.catArms,
-    core: t.more.catCore,
-    cardio: t.more.catCardio,
-  }
-  return map[value] ?? value
-}
-
 function TrainingModeModal({
   open,
   mode,
@@ -118,36 +78,36 @@ function TrainingModeModal({
   onClose: () => void
   onSave: (mode: TrainingModeDraft) => void
 }) {
-  const { t } = useT()
+  const { t, format } = useT()
   const [draft, setDraft] = useState<TrainingModeDraft>(mode)
 
   useEffect(() => {
     if (open) setDraft(mode)
   }, [open, mode])
 
-  if (!open) return null
-
   return (
-    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-surface-0/65 p-4 backdrop-blur-sm" role="dialog" aria-modal="true">
-      <div className="max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-xl border border-line bg-surface-1 p-5 shadow-2xl">
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <p className="text-[10px] uppercase tracking-[0.18em] text-accent-text">{t.more.trainingPreset}</p>
-            <h3 className="mt-1 text-xl font-semibold text-ink-hi">{mode.id ? t.more.editPreset : t.more.addPreset}</h3>
-          </div>
-          <Button type="button" variant="ghost" size="icon" onClick={onClose} aria-label={t.more.closeModeEditor}>
-            <X className="h-4 w-4" />
-          </Button>
-        </div>
-
-        <div className="mt-5 grid gap-3 md:grid-cols-2">
+    <Dialog
+      open={open}
+      onClose={onClose}
+      size="xl"
+      eyebrow={t.more.trainingPreset}
+      title={mode.id ? t.more.editPreset : t.more.addPreset}
+      dirty={JSON.stringify(draft) !== JSON.stringify(mode)}
+      footer={
+        <>
+          <DialogClose asChild><Button type="button" variant="secondary">{t.more.cancel}</Button></DialogClose>
+          <Button type="button" onClick={() => onSave(draft)}>{t.more.savePreset}</Button>
+        </>
+      }
+    >
+        <div className="grid gap-3 md:grid-cols-2">
           <Field label={t.more.name}>
-            <TextInput value={draft.label} onChange={(event) => setDraft((current) => ({ ...current, label: event.target.value }))} placeholder="Cycling heavy" />
+            <TextInput value={draft.label} onChange={(event) => setDraft((current) => ({ ...current, label: event.target.value }))} placeholder={t.more.modeNamePlaceholder} />
           </Field>
           <Field label={t.more.type}>
             <SelectInput value={draft.sportType} onChange={(event) => setDraft((current) => ({ ...current, sportType: event.target.value }))}>
               {(['strength', 'hypertrophy', 'cardio', 'mma', 'combat_sport', 'endurance', 'rest'] as string[]).map((value) => (
-                <option key={value} value={value}>{sportLabel(t, value)}</option>
+                <option key={value} value={value}>{labelOf(getLabels(t).sportType, value)}</option>
               ))}
             </SelectInput>
           </Field>
@@ -164,12 +124,13 @@ function TrainingModeModal({
           <Field label={t.more.caloriesDelta}>
             <TextInput type="number" step="5" value={draft.caloriesDelta} onChange={(event) => setDraft((current) => ({ ...current, caloriesDelta: Number(event.target.value || 0) }))} />
           </Field>
-          <Field label={t.more.carbsDelta}>
-            <TextInput type="number" step="5" value={draft.carbsDelta} onChange={(event) => setDraft((current) => ({ ...current, carbsDelta: Number(event.target.value || 0) }))} />
-          </Field>
           <Field label={t.more.proteinDelta}>
             <TextInput type="number" step="5" value={draft.proteinDelta} onChange={(event) => setDraft((current) => ({ ...current, proteinDelta: Number(event.target.value || 0) }))} />
           </Field>
+          <Field label={t.more.fatDelta}>
+            <TextInput type="number" step="5" value={draft.fatDelta} onChange={(event) => setDraft((current) => ({ ...current, fatDelta: Number(event.target.value || 0) }))} />
+          </Field>
+          <p className="self-end pb-3 text-sm text-ink-mid">{t.targets.carbsFromRest.replace('{value}', format.energy(presetCarbs(draft)))}</p>
           <Field label={t.more.hydration}>
             <TextInput type="number" step="50" value={draft.hydrationMl} onChange={(event) => setDraft((current) => ({ ...current, hydrationMl: Number(event.target.value || 0) }))} />
           </Field>
@@ -182,7 +143,7 @@ function TrainingModeModal({
           <Field label={t.more.phase} className="md:col-span-2">
             <SelectInput value={draft.seasonPhase} onChange={(event) => setDraft((current) => ({ ...current, seasonPhase: event.target.value as TrainingModeDraft['seasonPhase'] }))}>
               {(['offseason', 'competition_prep', 'competition', 'recovery'] as string[]).map((value) => (
-                <option key={value} value={value}>{phaseLabel(t, value)}</option>
+                <option key={value} value={value}>{labelOf(getLabels(t).phase, value)}</option>
               ))}
             </SelectInput>
           </Field>
@@ -190,13 +151,7 @@ function TrainingModeModal({
             <TextInput value={draft.description} onChange={(event) => setDraft((current) => ({ ...current, description: event.target.value }))} placeholder={t.more.modeDescriptionPlaceholder} />
           </Field>
         </div>
-
-        <div className="mt-5 flex flex-wrap justify-end gap-3">
-          <Button type="button" variant="secondary" onClick={onClose}>{t.more.cancel}</Button>
-          <Button type="button" onClick={() => onSave(draft)}>{t.more.savePreset}</Button>
-        </div>
-      </div>
-    </div>
+    </Dialog>
   )
 }
 
@@ -218,29 +173,29 @@ function ExerciseModal({
     if (open) setDraft(exercise)
   }, [open, exercise])
 
-  if (!open) return null
-
   return (
-    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-surface-0/65 p-4 backdrop-blur-sm" role="dialog" aria-modal="true">
-      <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl border border-line bg-surface-1 p-5 shadow-2xl">
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <p className="text-[10px] uppercase tracking-[0.18em] text-accent-text">{t.more.workoutExercise}</p>
-            <h3 className="mt-1 text-xl font-semibold text-ink-hi">{exercise.id ? t.more.editExercise : t.more.addExercise}</h3>
-          </div>
-          <Button type="button" variant="ghost" size="icon" onClick={onClose} aria-label={t.more.closeAiPaste}>
-            <X className="h-4 w-4" />
-          </Button>
-        </div>
-
-        <div className="mt-5 grid gap-3 md:grid-cols-2">
+    <Dialog
+      open={open}
+      onClose={onClose}
+      size="lg"
+      eyebrow={t.more.workoutExercise}
+      title={exercise.id ? t.more.editExercise : t.more.addExercise}
+      dirty={JSON.stringify(draft) !== JSON.stringify(exercise)}
+      footer={
+        <>
+          <DialogClose asChild><Button type="button" variant="secondary">{t.more.cancel}</Button></DialogClose>
+          <Button type="button" onClick={() => onSave(draft)}>{t.more.saveExercise}</Button>
+        </>
+      }
+    >
+        <div className="grid gap-3 md:grid-cols-2">
           <Field label={t.more.name} className="md:col-span-2">
-            <TextInput value={draft.name} onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))} placeholder="Bench press" />
+            <TextInput value={draft.name} onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))} placeholder={t.more.exerciseNamePlaceholder} />
           </Field>
           <Field label={t.more.category}>
             <SelectInput value={draft.category} onChange={(event) => setDraft((current) => ({ ...current, category: event.target.value as ExerciseDefinition['category'] }))}>
               {(['chest', 'back', 'legs', 'shoulders', 'arms', 'core', 'cardio'] as string[]).map((value) => (
-                <option key={value} value={value}>{categoryLabel(t, value)}</option>
+                <option key={value} value={value}>{labelOf(getLabels(t).category, value)}</option>
               ))}
             </SelectInput>
           </Field>
@@ -248,45 +203,35 @@ function ExerciseModal({
             <TextInput type="number" min="0" step="15" value={draft.defaultRestSeconds} onChange={(event) => setDraft((current) => ({ ...current, defaultRestSeconds: Number(event.target.value || 0) }))} />
           </Field>
         </div>
-
-        <div className="mt-5 flex flex-wrap justify-end gap-3">
-          <Button type="button" variant="secondary" onClick={onClose}>{t.more.cancel}</Button>
-          <Button type="button" onClick={() => onSave(draft)}>{t.more.saveExercise}</Button>
-        </div>
-      </div>
-    </div>
+    </Dialog>
   )
 }
 
 export function TrainingModeSettingsForm() {
-  const { t } = useT()
-  const { settings, setSetting } = useSettings()
+  const { t, format } = useT()
+  const { settings } = useSettings()
+  const modes = settings.trainingModes
   const exerciseDefinitions = useLiveQuery(() => db.exerciseDefinitions.orderBy('name').toArray(), [], [])
-  const [modes, setModes] = useState(settings.trainingModes)
   const [modalOpen, setModalOpen] = useState(false)
   const [exerciseModalOpen, setExerciseModalOpen] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editingExerciseId, setEditingExerciseId] = useState<string | null>(null)
-  const [message, setMessage] = useState<string | null>(null)
 
   const modalMode = useMemo<TrainingModeDraft>(() => {
     const existing = modes.find((mode) => mode.id === editingId)
-    return existing ? { ...existing } : { ...emptyMode, id: `custom-${Date.now()}` }
-  }, [editingId, modes])
+    if (!existing) return { ...emptyMode, id: `custom-${Date.now()}` }
+    return { ...existing, label: presetText(t, existing), description: presetText(t, existing, 'description'), notes: presetText(t, existing, 'notes') }
+  }, [editingId, modes, t.presets])
 
   const exerciseModalData = useMemo<ExerciseDraft>(() => {
     const existing = exerciseDefinitions.find((exercise) => exercise.id === editingExerciseId)
     return existing ? { id: existing.id, name: existing.name, category: existing.category, defaultRestSeconds: existing.defaultRestSeconds } : { ...emptyExercise, id: `custom-exercise-${Date.now()}` }
   }, [editingExerciseId, exerciseDefinitions])
 
-  useEffect(() => {
-    setModes(settings.trainingModes)
-  }, [settings.trainingModes])
-
-  function handleSaveToSettings() {
-    const parsed = modes.map((mode) => TrainingModePresetSchema.parse(mode))
-    void setSetting('trainingModes', parsed)
-    setMessage(t.more.trainingSaved)
+  /** Every change to the presets is saved at once. */
+  async function saveModes(change: (current: typeof modes) => typeof modes) {
+    const current = (await getSettings()).trainingModes
+    await updateSettings({ trainingModes: change(current).map((mode) => TrainingModePresetSchema.parse(mode)) })
   }
 
   function openAddModal() {
@@ -304,53 +249,60 @@ export function TrainingModeSettingsForm() {
     setEditingId(null)
   }
 
-  function saveModal(mode: TrainingModeDraft) {
-    const parsed = TrainingModePresetSchema.parse({
+  async function saveModal(mode: TrainingModeDraft) {
+    const parsed = TrainingModePresetSchema.safeParse({
       ...mode,
+      carbsDelta: presetCarbs(mode),
       id: mode.id || `custom-${Date.now()}`,
-      label: mode.label || 'Custom mode',
+      label: mode.label || t.more.customMode,
       sportType: mode.sportType || 'strength',
-      description: mode.description || mode.notes || 'Custom training mode',
+      description: mode.description || mode.notes || t.more.customModeDescription,
       notes: mode.notes || mode.description || '',
     })
+    if (!parsed.success) {
+      showToast(t.more.invalidPreset)
+      return
+    }
 
-    setModes((current) => {
-      if (editingId) {
-        return current.map((item) => item.id === editingId ? parsed : item)
-      }
-      return [...current, parsed]
-    })
+    await saveModes((current) => editingId
+      ? current.map((item) => (item.id === editingId ? parsed.data : item))
+      : [...current, parsed.data])
 
     closeModal()
-    setMessage(editingId ? t.more.presetUpdated : t.more.presetAdded)
+    showToast(editingId ? t.more.presetUpdated : t.more.presetAdded)
   }
 
   function removeMode(id: string) {
-    setModes((current) => current.filter((mode) => mode.id !== id))
-    setMessage(t.more.presetRemoved)
+    const index = modes.findIndex((mode) => mode.id === id)
+    if (index < 0) return
+
+    void deleteWithUndo({
+      delete: () => saveModes((current) => current.filter((mode) => mode.id !== id)),
+      put: (mode) => saveModes((current) => [...current.slice(0, index), mode, ...current.slice(index)]),
+    }, modes[index], presetText(t, modes[index]))
   }
 
-  function restoreDefaults() {
-    setModes(DEFAULT_TRAINING_MODES)
-    setMessage(t.more.defaultsRestored)
+  async function restoreDefaults() {
+    const previous = modes
+    await saveModes(() => TrainingModePresetSchema.array().parse(DEFAULT_TRAINING_MODES))
+    showToast(t.more.defaultsRestored, { duration: UNDO_DURATION_MS, onUndo: () => void saveModes(() => previous) })
   }
 
   async function saveExercise(exercise: ExerciseDraft) {
     const parsed = ExerciseDefinitionSchema.parse({
       id: exercise.id || crypto.randomUUID(),
-      name: exercise.name.trim() || 'Custom exercise',
+      name: exercise.name.trim() || t.more.customExercise,
       category: exercise.category,
       defaultRestSeconds: Number(exercise.defaultRestSeconds || 60),
     })
     await db.exerciseDefinitions.put(parsed)
     setExerciseModalOpen(false)
     setEditingExerciseId(null)
-    setMessage(editingExerciseId ? t.more.exerciseUpdated : t.more.exerciseAdded)
+    showToast(editingExerciseId ? t.more.exerciseUpdated : t.more.exerciseAdded)
   }
 
-  async function removeExercise(id: string) {
-    await db.exerciseDefinitions.delete(id)
-    setMessage(t.more.exerciseRemoved)
+  async function removeExercise(exercise: ExerciseDefinition) {
+    await deleteWithUndo(db.exerciseDefinitions, exercise, exercise.name)
   }
 
   return (
@@ -359,7 +311,10 @@ export function TrainingModeSettingsForm() {
         <CardHeader icon={<Dumbbell />} title={t.more.trainingTitle} />
         <CardContent className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="text-sm text-ink-mid">{t.more.trainingDesc}</div>
+            <div className="text-sm text-ink-mid">
+              {t.more.trainingDesc}
+              {settings.trainingCalories === 'included' ? <p className="mt-1 text-xs text-warning">{t.targets.trainingIncludedHint}</p> : null}
+            </div>
             <Button type="button" onClick={openAddModal}>
               <Plus className="mr-2 h-4 w-4" />{t.more.addPreset}
             </Button>
@@ -370,35 +325,35 @@ export function TrainingModeSettingsForm() {
               <div key={mode.id} className="rounded-xl border border-line bg-surface-0 p-3">
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <div className="font-medium text-ink-hi">{mode.label}</div>
-                    <div className="text-xs text-ink-mid">{mode.description || mode.notes || 'Custom training mode'}</div>
+                    <div className="font-medium text-ink-hi">{presetText(t, mode)}</div>
+                    <div className="text-xs text-ink-mid">{presetText(t, mode, 'description') || presetText(t, mode, 'notes') || t.more.customModeDescription}</div>
                   </div>
                   <div className="flex gap-2">
-                    <Button type="button" variant="ghost" size="sm" onClick={() => openEditModal(mode.id)} aria-label={t.more.editAria.replace('{name}', mode.label)}>
+                    <Button type="button" variant="ghost" size="sm" onClick={() => openEditModal(mode.id)} aria-label={t.more.editAria.replace('{name}', presetText(t, mode))}>
                       <Pencil className="h-4 w-4" />
                     </Button>
-                    <Button type="button" variant="ghost" size="sm" onClick={() => removeMode(mode.id)} aria-label={t.more.removeAria.replace('{name}', mode.label)}>
+                    <Button type="button" variant="ghost" size="sm" onClick={() => removeMode(mode.id)} aria-label={t.more.removeAria.replace('{name}', presetText(t, mode))}>
                       <Trash2 className="h-4 w-4" />
                     </Button>
                   </div>
                 </div>
                 <div className="mt-3 grid gap-2 text-xs text-ink-mid sm:grid-cols-2">
-                  <span>{t.more.rowType.replace('{value}', sportLabel(t, mode.sportType))}</span>
-                  <span>{t.more.rowIntensity.replace('{value}', intensityLabel(t, mode.intensity))}</span>
-                  <span>{t.more.rowDuration.replace('{value}', String(mode.durationMinutes))}</span>
-                  <span>{t.more.rowPhase.replace('{value}', phaseLabel(t, mode.seasonPhase))}</span>
-                  <span>{t.more.rowCalories.replace('{value}', String(mode.caloriesDelta))}</span>
-                  <span>{t.more.rowCarbs.replace('{value}', String(mode.carbsDelta))}</span>
-                  <span>{t.more.rowProtein.replace('{value}', String(mode.proteinDelta))}</span>
-                  <span>{t.more.rowHydration.replace('{value}', String(mode.hydrationMl))}</span>
+                  <span>{t.more.rowType.replace('{value}', labelOf(getLabels(t).sportType, mode.sportType))}</span>
+                  <span>{t.more.rowIntensity.replace('{value}', getLabels(t).intensity[mode.intensity])}</span>
+                  <span>{t.more.rowDuration.replace('{value}', format.energy(mode.durationMinutes))}</span>
+                  <span>{t.more.rowPhase.replace('{value}', getLabels(t).phase[mode.seasonPhase])}</span>
+                  <span>{t.more.rowCalories.replace('{value}', format.energy(mode.caloriesDelta))}</span>
+                  <span>{t.targets.carbsFromRest.replace('{value}', format.energy(presetCarbs(mode)))}</span>
+                  <span>{t.more.rowProtein.replace('{value}', format.macro(mode.proteinDelta))}</span>
+                  <span>{t.more.rowFat.replace('{value}', format.macro(mode.fatDelta))}</span>
+                  <span>{t.more.rowHydration.replace('{value}', format.energy(mode.hydrationMl))}</span>
                 </div>
               </div>
             ))}
           </div>
 
           <div className="flex flex-wrap gap-3">
-            <Button type="button" variant="secondary" onClick={restoreDefaults}>{t.more.resetDefaults}</Button>
-            <Button type="button" variant="secondary" onClick={() => void handleSaveToSettings()}>{t.more.saveAllChanges}</Button>
+            <Button type="button" variant="secondary" onClick={() => void restoreDefaults()}>{t.more.resetDefaults}</Button>
           </div>
         </CardContent>
       </Card>
@@ -421,13 +376,13 @@ export function TrainingModeSettingsForm() {
               <div key={exercise.id} className="flex items-center justify-between gap-3 rounded-lg border border-line bg-surface-1 p-3">
                 <div>
                   <div className="font-medium text-ink-hi">{exercise.name}</div>
-                  <div className="text-[11px] uppercase tracking-[0.12em] text-ink-mid">{categoryLabel(t, exercise.category)} · {t.more.restLabel.replace('{value}', String(exercise.defaultRestSeconds))}</div>
+                  <div className="text-[11px] uppercase tracking-[0.12em] text-ink-mid">{getLabels(t).category[exercise.category]} · {t.more.restLabel.replace('{value}', String(exercise.defaultRestSeconds))}</div>
                 </div>
                 <div className="flex gap-2">
                   <Button type="button" variant="ghost" size="sm" onClick={() => { setEditingExerciseId(exercise.id); setExerciseModalOpen(true) }} aria-label={t.more.editAria.replace('{name}', exercise.name)}>
                     <Pencil className="h-4 w-4" />
                   </Button>
-                  <Button type="button" variant="ghost" size="sm" onClick={() => void removeExercise(exercise.id)} aria-label={t.more.removeAria.replace('{name}', exercise.name)}>
+                  <Button type="button" variant="ghost" size="sm" onClick={() => void removeExercise(exercise)} aria-label={t.more.removeAria.replace('{name}', exercise.name)}>
                     <Trash2 className="h-4 w-4" />
                   </Button>
                 </div>
@@ -437,8 +392,6 @@ export function TrainingModeSettingsForm() {
           </div>
         </CardContent>
       </Card>
-
-      {message ? <Alert variant="success">{message}</Alert> : null}
 
       <TrainingModeModal open={modalOpen} mode={modalMode} onClose={closeModal} onSave={saveModal} />
       <ExerciseModal open={exerciseModalOpen} exercise={exerciseModalData} onClose={() => { setExerciseModalOpen(false); setEditingExerciseId(null) }} onSave={saveExercise} />

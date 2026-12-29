@@ -22,3 +22,9 @@ export function getPlatform(): Platform {
   if (isAndroid()) return 'android'
   return 'desktop'
 }
+
+/** Other iOS browsers and in-app views name themselves or leave out `Version/`. */
+export function isIosSafari(): boolean {
+  const agent = userAgent()
+  return isIOS() && /Version\/[\d.]+.*Safari\//.test(agent) && !/CriOS|FxiOS|EdgiOS|OPiOS|GSA\//.test(agent)
+}
