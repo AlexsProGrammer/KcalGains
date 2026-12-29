@@ -1,13 +1,13 @@
 import { ArrowLeft, ArrowRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { DatePicker } from '@/components/ui/date-picker'
 import { useSelectedDay } from '@/components/app-shell/SelectedDay'
 import { useT } from '@/i18n'
-import { addDays, parseDateKey } from '@/utils/dates'
+import { addDays } from '@/utils/dates'
 
 export function DaySwitcher() {
-  const { t, locale } = useT()
+  const { t } = useT()
   const { dateKey, today, isToday, setDateKey } = useSelectedDay()
-  const label = new Intl.DateTimeFormat(locale, { weekday: 'short', day: 'numeric', month: 'short' }).format(parseDateKey(dateKey))
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -22,9 +22,13 @@ export function DaySwitcher() {
           <Button variant="ghost" size="sm" onClick={() => setDateKey(today)}>{t.log.goToToday}</Button>
         )}
       </div>
-      <div className="rounded-full border border-line bg-surface-1 px-3 py-1.5 text-sm font-medium text-ink-hi" data-testid="selected-day">
-        {isToday ? `${t.common.today} · ${label}` : label}
-      </div>
+      <DatePicker
+        value={dateKey}
+        onChange={setDateKey}
+        maxDate={today}
+        todayKey={today}
+        testId="selected-day"
+      />
     </div>
   )
 }

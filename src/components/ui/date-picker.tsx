@@ -3,18 +3,7 @@ import * as Popover from '@radix-ui/react-popover'
 import { Calendar, ChevronLeft, ChevronRight } from 'lucide-react'
 import { clsx } from 'clsx'
 import { useT } from '@/i18n'
-
-function toDateKey(date: Date) {
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
-}
-
-function parseDateKey(value: string) {
-  const [year, month, day] = value.split('-').map(Number)
-  return new Date(year, (month ?? 1) - 1, day ?? 1)
-}
+import { parseDateKey, toDateKey } from '@/utils/dates'
 
 function monthStart(date: Date) {
   return new Date(date.getFullYear(), date.getMonth(), 1)
@@ -33,10 +22,11 @@ type DatePickerProps = {
   onChange: (dateKey: string) => void
   maxDate?: string
   todayKey?: string
+  testId?: string
   className?: string
 }
 
-export function DatePicker({ value, onChange, maxDate, todayKey, className }: DatePickerProps) {
+export function DatePicker({ value, onChange, maxDate, todayKey, testId, className }: DatePickerProps) {
   const { t, locale } = useT()
   const [open, setOpen] = useState(false)
 
@@ -100,6 +90,7 @@ export function DatePicker({ value, onChange, maxDate, todayKey, className }: Da
       <Popover.Trigger asChild>
         <button
           type="button"
+          data-testid={testId}
           aria-label={t.common.selectDate}
           className={clsx(
             'inline-flex min-h-[36px] items-center gap-2 rounded-full border border-line bg-surface-1 px-3.5 py-1.5 text-sm font-medium text-ink-hi shadow-elevation-1 transition-colors hover:border-line-strong hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text/70',
