@@ -1,20 +1,17 @@
+import { useSyncExternalStore } from 'react'
 import { HardDrive, ShieldCheck, ShieldOff } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { useT } from '@/i18n'
 import { useStoragePersistence } from '@/hooks/useStoragePersistence'
-
-function formatMegabytes(bytes: number | null): string {
-  if (bytes === null) {
-    return 'Unavailable'
-  }
-
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
-}
+import { isBackupDue, lastExportAt, subscribeBackupReminder } from '@/services/backupReminder'
+import { toDateKey } from '@/utils/dates'
 
 export function StorageStatus() {
-  const { t } = useT()
+  const { t, format } = useT()
+  const formatMegabytes = (bytes: number | null) => (bytes === null ? t.common.unavailable : `${format.macro(bytes / (1024 * 1024))} MB`)
   const { isPersisted, quotaUsageBytes, quotaTotalBytes, requestPermission } = useStoragePersistence()
+  const lastExport = useSyncExternalStore(subscribeBackupReminder, lastExportAt)
   const StatusIcon = isPersisted ? ShieldCheck : ShieldOff
   const statusLabel = isPersisted === null ? t.more.storageChecking : isPersisted ? t.more.storageGranted : t.more.storageUnavailable
 
@@ -22,13 +19,18 @@ export function StorageStatus() {
     <Card>
       <CardHeader icon={<HardDrive />} title={t.more.browserStorage} />
       <CardContent>
-        <div className="flex items-center gap-2 font-medium text-slate-200">
-          <StatusIcon className={isPersisted ? 'h-4 w-4 text-emerald-400' : 'h-4 w-4 text-amber-400'} aria-hidden="true" />
-          <span className={`rounded-full border px-2 py-0.5 text-xs ${isPersisted ? 'border-emerald-400/30 bg-emerald-400/10 text-emerald-300' : 'border-amber-400/30 bg-amber-400/10 text-amber-300'}`}>
+        <div className="flex items-center gap-2 font-medium text-ink-hi">
+          <StatusIcon className={isPersisted ? 'h-4 w-4 text-success' : 'h-4 w-4 text-warning'} aria-hidden="true" />
+          <span className={`rounded-full border px-2 py-0.5 text-xs ${isPersisted ? 'border-success/30 bg-success/10 text-success' : 'border-warning/30 bg-warning/10 text-warning'}`}>
             {statusLabel}
           </span>
         </div>
         <p className="mt-2">{t.more.storageUsage.replace('{used}', formatMegabytes(quotaUsageBytes)).replace('{total}', formatMegabytes(quotaTotalBytes))}</p>
+        {isBackupDue(lastExport) ? (
+          <p className="mt-2 text-sm text-ink-mid">
+            {lastExport === null ? t.more.backupNever : t.more.backupOld.replace('{date}', format.date(toDateKey(new Date(lastExport))))}
+          </p>
+        ) : null}
         {isPersisted === false ? (
           <div className="mt-3">
             <Button type="button" size="sm" onClick={() => void requestPermission()}>{t.more.allowPersistent}</Button>

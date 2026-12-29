@@ -1,80 +1,31 @@
+import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState } from 'react'
 import { db } from '@/db'
+import { useDayData } from '@/hooks/useDaySummary'
 import { copyToClipboard } from '@/services/clipboardService'
-import { resolveDailyTargets } from '@/services/targetResolverService'
-import { generateBackupImportPrompt, generatePrompt, type PromptMode } from '@/services/promptSynthesizerService'
+import { summarizeDay } from '@/services/daySummaryService'
+import { MIN_PLANNABLE_KCAL } from '@/services/mealPlannerService'
+import { buildPromptContext, generateBackupImportPrompt, generatePrompt, type PromptMode } from '@/services/promptSynthesizerService'
 import type { PromptContext } from '@/types'
 
-const defaultContext: PromptContext = {
-  remainingMacros: { calories: 500, protein: 40, carbs: 50, fat: 15 },
-  mealType: 'flexible',
-  pantryFoods: [],
-  dietaryPreferences: [],
-  maxIngredients: 4,
-}
-
-export function useAiPromptGenerator(initialContext: Partial<PromptContext> = {}) {
-  const [context, setContext] = useState<PromptContext>({ ...defaultContext, ...initialContext, remainingMacros: { ...defaultContext.remainingMacros, ...initialContext.remainingMacros } })
-  const [prompt, setPrompt] = useState(() => generatePrompt(context))
+export function useAiPromptGenerator() {
+  const [settings, setSettings] = useState<Pick<PromptContext, 'mealType' | 'maxIngredients'>>({ mealType: 'flexible', maxIngredients: 4 })
   const [mode, setModeState] = useState<PromptMode>('meal')
-  const [sourceText, setSourceTextState] = useState('')
+  const [sourceText, setSourceText] = useState('')
   const [isCopying, setIsCopying] = useState(false)
-  const [copyError, setCopyError] = useState<string | null>(null)
+  const [copyError, setCopyError] = useState<'copyFailed' | null>(null)
   const [copied, setCopied] = useState(false)
 
-  useEffect(() => {
-    let active = true
+  const data = useDayData()
+  const foods = useLiveQuery(() => db.foods.toArray(), [], [])
+  const summary = data ? summarizeDay(data, data.today) : undefined
+  // Built on each render, so that it follows the data.
+  const prompt = mode === 'import'
+    ? generateBackupImportPrompt(sourceText)
+    : data ? generatePrompt(buildPromptContext(data, foods, settings)) : ''
+  const targetReached = summary?.status === 'ready' && summary.remaining.calories < MIN_PLANNABLE_KCAL
 
-    Promise.all([
-      db.profile.toCollection().first(),
-      db.settings.get('app-settings'),
-    ]).then(([profile, settings]) => {
-      if (!active) return
-      if (settings?.moduleChaining === false || settings?.autoTargetsFromGoal === false) return
-
-      const resolved = resolveDailyTargets({
-        profile,
-        settings,
-        recentWeightKg: profile?.weightKg,
-      })
-
-      const nextContext: PromptContext = {
-        ...context,
-        remainingMacros: {
-          calories: resolved.calories,
-          protein: resolved.protein,
-          carbs: resolved.carbs,
-          fat: resolved.fat,
-        },
-      }
-
-      setContext(nextContext)
-      if (mode === 'meal') setPrompt(generatePrompt(nextContext))
-    })
-
-    return () => { active = false }
-  }, [])
-
-  function setMode(next: PromptMode) {
-    setModeState(next)
-    setCopied(false)
-    setPrompt(next === 'meal' ? generatePrompt(context) : generateBackupImportPrompt(sourceText))
-  }
-
-  function setSourceText(text: string) {
-    setSourceTextState(text)
-    setCopied(false)
-    if (mode === 'import') setPrompt(generateBackupImportPrompt(text))
-  }
-
-  function updateContext(updates: Partial<PromptContext>) {
-    setContext((current) => {
-      const next = { ...current, ...updates, remainingMacros: { ...current.remainingMacros, ...updates.remainingMacros } }
-      if (mode === 'meal') setPrompt(generatePrompt(next))
-      setCopied(false)
-      return next
-    })
-  }
+  useEffect(() => setCopied(false), [prompt])
 
   async function copyPrompt(): Promise<boolean> {
     setIsCopying(true)
@@ -82,10 +33,23 @@ export function useAiPromptGenerator(initialContext: Partial<PromptContext> = {}
     setCopied(false)
     const success = await copyToClipboard(prompt)
     if (success) setCopied(true)
-    else setCopyError('The prompt could not be copied. Select and copy it manually.')
+    else setCopyError('copyFailed')
     setIsCopying(false)
     return success
   }
 
-  return { context, copyError, copyPrompt, copied, isCopying, mode, prompt, setContext: updateContext, setMode, setSourceText, sourceText }
+  return {
+    context: settings,
+    copyError,
+    copyPrompt,
+    copied,
+    isCopying,
+    mode,
+    prompt,
+    setContext: (updates: Partial<typeof settings>) => setSettings((current) => ({ ...current, ...updates })),
+    setMode: setModeState,
+    setSourceText,
+    sourceText,
+    targetReached,
+  }
 }

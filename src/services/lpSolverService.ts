@@ -3,6 +3,7 @@ import { BalancerResultSchema } from '@/schemas/balancer.schema'
 import type { BalancerInput, BalancerResult } from '@/types/balancer.types'
 import type { Food } from '@/types'
 import { addMacroTotals, calculateFoodMacros, type MacroTotals } from '@/utils/macroCalculations'
+import { foodPricePer100g } from '@/services/mealCost'
 import { buildLpModel, getFoodVariableName } from '@/services/balancerTransformer'
 
 const emptyTotals: MacroTotals = { calories: 0, protein: 0, carbs: 0, fat: 0 }
@@ -18,12 +19,6 @@ function numericResultValue(result: SolveResult, key: string): number {
 function quantizeGrams(grams: number, stepSize?: number): number {
   const step = stepSize && stepSize > 0 ? stepSize : 1
   return Math.max(0, Math.round(grams / step) * step)
-}
-
-function getFoodCost(food: Food): number {
-  if (typeof food.costPer100g === 'number' && Number.isFinite(food.costPer100g)) return food.costPer100g
-  if (typeof food.price === 'number' && Number.isFinite(food.price)) return food.price
-  return 0
 }
 
 export function buildResult(
@@ -42,7 +37,7 @@ export function buildResult(
     const grams = Math.min(ingredient.maxGrams, Math.max(ingredient.minGrams, roundedGrams))
     const computed = calculateFoodMacros(food, grams)
     totalMacros = addMacroTotals(totalMacros, computed)
-    totalCost += (getFoodCost(food) / 100) * grams
+    totalCost += ((foodPricePer100g(food) ?? 0) / 100) * grams
 
     return [{
       foodId: ingredient.foodId,
@@ -101,12 +96,15 @@ export function solveMealBalance(input: BalancerInput, foodCatalog: Map<string, 
 
 export function autoBalanceMeal(input: BalancerInput, foodCatalog: Map<string, Food>, proteinFocus = 50): BalancerResult {
   const grams = new Map(input.ingredients.map((ingredient) => [ingredient.foodId, ingredient.minGrams]))
+  const { priority, maxBudget } = input.targets
   const weights = {
-    calories: 0.5 + proteinFocus / 200,
-    protein: 0.5 + (100 - proteinFocus) / 100,
+    calories: (0.5 + proteinFocus / 200) * (priority === 'exact-calories' ? 4 : 1),
+    protein: (0.5 + (100 - proteinFocus) / 100) * (priority === 'protein-first' ? 4 : 1),
     carbs: 0.5,
     fat: 0.5,
   }
+  // A target near 0 must not make every gram count a hundredfold.
+  const floors = { calories: 100, protein: 10, carbs: 10, fat: 10 }
 
   function score(current: Map<string, number>): number {
     const totals = input.ingredients.reduce((sum, ingredient) => {
@@ -114,8 +112,14 @@ export function autoBalanceMeal(input: BalancerInput, foodCatalog: Map<string, F
       return food ? addMacroTotals(sum, calculateFoodMacros(food, current.get(ingredient.foodId) ?? 0)) : sum
     }, { ...emptyTotals })
 
-    return macroNames.reduce((total, macro) => total + weights[macro] * Math.abs(totals[macro] - input.targets[macro]) / Math.max(input.targets[macro], 1), 0)
+    return macroNames.reduce((total, macro) => total + weights[macro] * Math.abs(totals[macro] - input.targets[macro]) / Math.max(input.targets[macro], floors[macro]), 0)
   }
+
+  const pricePerGram = new Map(input.ingredients.map(({ foodId }) => {
+    const food = foodCatalog.get(foodId)
+    return [foodId, ((food && foodPricePer100g(food)) ?? 0) / 100]
+  }))
+  const cost = () => input.ingredients.reduce((sum, { foodId }) => sum + pricePerGram.get(foodId)! * (grams.get(foodId) ?? 0), 0)
 
   let currentScore = score(grams)
   let improved = true
@@ -129,6 +133,8 @@ export function autoBalanceMeal(input: BalancerInput, foodCatalog: Map<string, F
       const currentGrams = grams.get(ingredient.foodId) ?? ingredient.minGrams
       const step = ingredient.stepSize ?? 1
       if (currentGrams + step > ingredient.maxGrams) continue
+      const price = pricePerGram.get(ingredient.foodId)!
+      if (maxBudget !== undefined && price > 0 && cost() + price * step > maxBudget + 1e-9) continue
       grams.set(ingredient.foodId, currentGrams + step)
       const candidateScore = score(grams)
       grams.set(ingredient.foodId, currentGrams)

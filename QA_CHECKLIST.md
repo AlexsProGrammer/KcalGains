@@ -36,7 +36,7 @@ Use this checklist before shipping a feature pass or a bigger stability fix.
 
 ## Appearance and settings checks
 
-- [ ] Theme, density, motion, and today hero changes apply immediately and persist after Save.
+- [ ] Theme, density, motion, and today hero changes apply immediately and persist without saving.
 - [ ] A saved appearance change does not reset unrelated settings or dropdown selections.
 - [ ] Micronutrient view changes are reflected on Today, meal cards, and nutrition tabs.
 
@@ -45,6 +45,14 @@ Use this checklist before shipping a feature pass or a bigger stability fix.
 - [ ] Export and import preserve data, including workouts and nutrition entries.
 - [ ] Legacy data without sets or older schema fields still renders without crashing.
 - [ ] Backup imports with workouts enabled succeed without throwing a runtime error.
+
+## Install and loading checks
+
+- [ ] Android and desktop show the install banner only when the browser offers installation; iOS only in Safari.
+- [ ] A closed banner stays closed, and More > About offers "Install app".
+- [ ] After the first visit every page, the scanner and the second language work offline.
+- [ ] After an update, a page that cannot load offers "Reload".
+- [ ] On the live site, `/train` opens directly in a private window.
 
 ## Final sign-off
 

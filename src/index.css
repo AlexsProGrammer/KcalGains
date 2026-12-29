@@ -24,7 +24,7 @@
     /* Text ramp */
     --ink-hi: 244 245 247;
     --ink-mid: 161 165 175;
-    --ink-low: 113 118 128;
+    --ink-low: 139 144 154;
     --ink-inverse: 10 11 13;
 
     /* Semantic status colors (AA against --surface-1) */

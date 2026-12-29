@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { Camera, PencilLine, PlusCircle, ScanLine, Sparkles, X } from 'lucide-react'
 import { BarcodeScannerModal } from '@/components/food/BarcodeScannerModal'
 import { CustomFoodForm } from '@/components/food/CustomFoodForm'
+import { useLogActions } from '@/components/log/LogActions'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
@@ -9,33 +10,31 @@ import { db } from '@/db'
 import { createFood } from '@/db/foodRepository'
 import { useT } from '@/i18n'
 import { resolveBarcode } from '@/services/barcodeScannerService'
-import { MICRONUTRIENT_KEYS, resolveMicronutrientTargets } from '@/services/micronutrientTargetService'
+import { formatMicronutrient, MICRONUTRIENT_KEYS } from '@/services/micronutrientTargetService'
 import type { Food } from '@/types'
+import { showToast } from '@/components/ui/toastStore'
 
 export function BarcodeNutritionTab() {
-  const { t } = useT()
+  const { t, locale, format } = useT()
+  const { logFood } = useLogActions()
   const [barcodeInput, setBarcodeInput] = useState('')
   const [resolvedFood, setResolvedFood] = useState<Food | null>(null)
   const [scannerOpen, setScannerOpen] = useState(false)
   const [isEditing, setIsEditing] = useState(false)
-  const [status, setStatus] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [isLookingUp, setIsLookingUp] = useState(false)
-
-  const targets = useMemo(() => resolveMicronutrientTargets(), [])
 
   async function handleLookup(value: string) {
     const barcode = value.trim()
     if (!barcode) return
 
-    setStatus(null)
     setError(null)
     setIsLookingUp(true)
 
     try {
-      const food = await resolveBarcode(barcode)
+      const { status, food } = await resolveBarcode(barcode)
       if (!food) {
-        setError(t.barcode.noMatch)
+        setError(status === 'offline' ? t.barcode.offline : status === 'error' ? t.barcode.lookupError : t.barcode.noMatch)
         return
       }
       setResolvedFood(food)
@@ -51,7 +50,7 @@ export function BarcodeNutritionTab() {
     if (!resolvedFood) return
     const existing = resolvedFood.barcode ? await db.foods.where('barcode').equals(resolvedFood.barcode).first() : null
     if (existing) {
-      setStatus(t.barcode.alreadyExists.replace('{name}', resolvedFood.name))
+      showToast(t.barcode.alreadyExists.replace('{name}', resolvedFood.name))
       return
     }
 
@@ -62,17 +61,17 @@ export function BarcodeNutritionTab() {
         source: resolvedFood.source ?? 'barcode',
         barcode: resolvedFood.barcode ?? 'manual',
       })
-      setStatus(t.barcode.added.replace('{name}', resolvedFood.name))
+      showToast(t.barcode.added.replace('{name}', resolvedFood.name))
     } catch {
       setError(t.barcode.addError)
     }
   }
 
   const macroCards = resolvedFood ? [
-    ['Calories', `${resolvedFood.calories} kcal`],
-    ['Protein', `${resolvedFood.protein} g`],
-    ['Carbs', `${resolvedFood.carbs} g`],
-    ['Fat', `${resolvedFood.fat} g`],
+    [t.common.calories, `${format.energy(resolvedFood.calories)} kcal`],
+    [t.common.protein, `${format.macro(resolvedFood.protein)} g`],
+    [t.common.carbs, `${format.macro(resolvedFood.carbs)} g`],
+    [t.common.fat, `${format.macro(resolvedFood.fat)} g`],
   ] : []
 
   return (
@@ -97,7 +96,6 @@ export function BarcodeNutritionTab() {
         </div>
 
         {error ? <Alert variant="error">{error}</Alert> : null}
-        {status ? <Alert variant="success">{status}</Alert> : null}
 
         {resolvedFood && !isEditing ? (
           <div className="space-y-4">
@@ -128,18 +126,22 @@ export function BarcodeNutritionTab() {
                 <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                   {MICRONUTRIENT_KEYS.map((key) => (
                     <div key={key} className="rounded-md border border-line bg-surface-0 p-2">
-                      <p className="text-[10px] uppercase tracking-[0.12em] text-ink-low">{key.replace(/([A-Z])/g, ' $1').replace(/^./, (char) => char.toUpperCase())}</p>
-                      <p className="mt-1 text-sm font-medium text-ink-hi">{(resolvedFood.micros?.[key] ?? 0).toFixed(0)}{key.includes('Mcg') || key.includes('D') || key.includes('B12') || key.includes('C') ? 'µg' : 'mg'}</p>
+                      <p className="text-[10px] uppercase tracking-[0.12em] text-ink-low">{t.micro[key]}</p>
+                      <p className="mt-1 text-sm font-medium text-ink-hi">{formatMicronutrient(resolvedFood.micros?.[key], key, locale)}</p>
                     </div>
                   ))}
                 </div>
               </div>
             </div>
 
-            <div className="flex justify-end">
-              <Button type="button" onClick={() => void handleAddToLibrary()}>
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button type="button" variant="secondary" onClick={() => void handleAddToLibrary()}>
                 <PlusCircle className="mr-2 h-4 w-4" />
                 {t.barcode.addToLibrary}
+              </Button>
+              <Button type="button" onClick={() => logFood(resolvedFood)}>
+                <PlusCircle className="mr-2 h-4 w-4" />
+                {t.log.logFood}
               </Button>
             </div>
           </div>
@@ -151,7 +153,7 @@ export function BarcodeNutritionTab() {
             onSaved={(food) => {
               setResolvedFood(food)
               setIsEditing(false)
-              setStatus(`${food.name} was updated.`)
+              showToast(t.food.updated.replace('{name}', food.name))
             }}
             onCancel={() => setIsEditing(false)}
           />
@@ -170,7 +172,7 @@ export function BarcodeNutritionTab() {
         onFoodResolved={(food) => {
           setResolvedFood(food)
           setScannerOpen(false)
-          setStatus(t.barcode.resolved.replace('{name}', food.name))
+          showToast(t.barcode.resolved.replace('{name}', food.name))
         }}
       />
     </Card>

@@ -16,16 +16,9 @@ const KCAL_PER_GRAM = { protein: 4, carbs: 4, fat: 9 } as const
 const VEGETABLE_MAX_KCAL_PER_100G = 60
 const DOMINANT_SHARE = 0.5
 
-function per100g(food: Food, grams: number): number {
-  const serving = food.servingSize > 0 ? food.servingSize : 100
-  return (grams / serving) * 100
-}
-
 export function classifyFood(food: Food): ClassifiedFood {
-  const protein = per100g(food, food.protein)
-  const carbs = per100g(food, food.carbs)
-  const fat = per100g(food, food.fat)
-  const caloriesPer100g = per100g(food, food.calories)
+  // Stored values are per 100 g whatever the serving size is.
+  const { protein, carbs, fat, calories: caloriesPer100g } = food
 
   const proteinKcal = protein * KCAL_PER_GRAM.protein
   const carbKcal = carbs * KCAL_PER_GRAM.carbs

@@ -36,13 +36,23 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Typecheck
-        run: pnpm exec tsc --noEmit
+        run: pnpm lint
+
+      - name: Test
+        run: pnpm test
 
       - name: Generate PWA assets
         run: pnpm run pwa:assets
 
       - name: Build
         run: pnpm run build
+
+      - name: Check start size
+        run: pnpm run size
+
+      # GitHub Pages serves 404.html for unknown paths, so /train also opens on a first visit.
+      - name: Add fallback for direct links
+        run: cp dist/index.html dist/404.html
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3

@@ -1,14 +1,14 @@
-import { AlertTriangle, Database, Dumbbell, FileLock2, Palette, ShieldCheck, Sparkles, Target, Wand2, Wrench } from 'lucide-react'
+import { version } from '../../../package.json'
+import { AlertTriangle, Database, Download, Dumbbell, FileLock2, Palette, ShieldCheck, Sparkles, Target, Wand2, Wrench } from 'lucide-react'
 import { NavLink, useLocation } from 'react-router-dom'
 import { Github } from 'lucide-react'
 import { BackupManager } from '@/components/BackupManager'
+import { LazyBoundary } from '@/components/app-shell/LazyBoundary'
+import { IosInstallInstructionsModal } from '@/components/pwa/IosInstallInstructionsModal'
+import { usePWAInstall } from '@/hooks/usePWAInstall'
 import { StorageStatus } from '@/components/StorageStatus'
-import { AiBridgeContainer } from '@/components/ai-bridge/AiBridgeContainer'
-import { BalancerDevPanel } from '@/components/balancer/BalancerDevPanel'
-import { DatabaseDebugger } from '@/components/DatabaseDebugger'
 import { AppearanceSettings } from '@/components/settings/AppearanceSettings'
 import { ModuleSettingsPanel } from '@/components/settings/ModuleSettingsPanel'
-import { AllergyConstraintsForm } from '@/components/settings/AllergyConstraintsForm'
 import { ProfileGoalForm } from '@/components/settings/ProfileGoalForm'
 import { TrainingModeSettingsForm } from '@/components/settings/TrainingModeSettingsForm'
 import { Button } from '@/components/ui/button'
@@ -17,8 +17,14 @@ import { db } from '@/db'
 import { clearOnboardingState } from '@/db/settingsRepository'
 import { useT } from '@/i18n'
 import { clsx } from 'clsx'
+import { lazy, useState } from 'react'
+import { TextInput, Field } from '@/components/ui/field'
+import { exportDatabaseToJson } from '@/services/backupService'
 
-const developerNavItem = { to: '/more/developer', label: 'developer', icon: Wrench } as const
+const AiBridgeContainer = lazy(() => import('@/components/ai-bridge/AiBridgeContainer').then((module) => ({ default: module.AiBridgeContainer })))
+
+// Development builds only: the import disappears from the production bundle.
+const DeveloperPanel = import.meta.env.DEV ? lazy(() => import('@/components/more/DeveloperPanel')) : null
 
 const navItems = [
   { to: '/more/profile', label: 'profile', icon: Target },
@@ -29,8 +35,28 @@ const navItems = [
   { to: '/more/ai', label: 'ai', icon: Sparkles },
   { to: '/more/about', label: 'about', icon: Wand2 },
   { to: '/more/danger', label: 'danger', icon: AlertTriangle },
-  developerNavItem,
+  ...(import.meta.env.DEV ? [{ to: '/more/developer', label: 'developer', icon: Wrench } as const] : []),
 ] as const
+
+function InstallEntry() {
+  const { t } = useT()
+  const { canInstall, isInstalled, platform, promptInstall } = usePWAInstall()
+  const [iosOpen, setIosOpen] = useState(false)
+  if (isInstalled) return null
+
+  return (
+    <div className="space-y-2">
+      {canInstall ? (
+        <Button type="button" onClick={() => (platform === 'ios' ? setIosOpen(true) : void promptInstall())}>
+          <Download className="h-4 w-4" aria-hidden="true" />{t.more.installApp}
+        </Button>
+      ) : (
+        <p>{platform === 'ios' ? t.more.installUseSafari : t.more.installUseMenu}</p>
+      )}
+      <IosInstallInstructionsModal open={iosOpen} onClose={() => setIosOpen(false)} />
+    </div>
+  )
+}
 
 function AboutCard() {
   const { t } = useT()
@@ -53,7 +79,8 @@ function AboutCard() {
               href="https://github.com/AlexsProgrammer/KcalGains"
               target="_blank"
               rel="noreferrer"
-              className="p-2 hover:bg-white/10 rounded-full transition-colors focus:outline-none focus:bg-white/10"
+              aria-label={t.more.github}
+              className="p-2 hover:bg-surface-2 rounded-full transition-colors focus:outline-none focus:bg-surface-2"
             >
               <Github size={20} />
               </a>
@@ -68,6 +95,7 @@ function AboutCard() {
             <strong className="text-ink-hi">IndexedDB</strong>
           </div>
         </div>
+        <InstallEntry />
         <Button type="button" variant="secondary" onClick={() => window.location.assign('/today')}>
           {t.more.backToToday}
         </Button>
@@ -76,19 +104,22 @@ function AboutCard() {
   )
 }
 
-function DeveloperPanel() {
-  return (
-    <div className="space-y-4">
-      <DatabaseDebugger />
-      <BalancerDevPanel />
-    </div>
-  )
-}
-
 function DangerZone() {
   const { t } = useT()
+  const [typed, setTyped] = useState('')
+  const [exportState, setExportState] = useState<'done' | 'failed' | null>(null)
+  const confirmed = typed.trim() === t.more.resetWord
+
+  const handleExport = async () => {
+    try {
+      await exportDatabaseToJson()
+      setExportState('done')
+    } catch {
+      setExportState('failed')
+    }
+  }
+
   const handleReset = async () => {
-    const confirmed = window.confirm(t.more.resetConfirm)
     if (!confirmed) return
 
     try {
@@ -139,8 +170,19 @@ function DangerZone() {
           <div className="font-medium text-danger">{t.more.resetAllData}</div>
           <p className="mt-2 text-sm text-ink-mid">{t.more.cannotUndo}</p>
         </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <Button type="button" variant="secondary" onClick={() => void handleExport()}>
+            {t.more.exportFirst}
+          </Button>
+          {exportState ? (
+            <span role="status">{exportState === 'done' ? t.more.exported : t.more.errorExport}</span>
+          ) : null}
+        </div>
+        <Field className="max-w-xs" label={t.more.typeToReset.replace('{word}', t.more.resetWord)}>
+          <TextInput value={typed} onChange={(event) => setTyped(event.target.value)} autoComplete="off" />
+        </Field>
         <div className="flex flex-wrap gap-3">
-          <Button type="button" variant="danger" onClick={() => void handleReset()}>
+          <Button type="button" variant="danger" disabled={!confirmed} onClick={() => void handleReset()}>
             {t.more.deleteAllReset}
           </Button>
         </div>
@@ -155,7 +197,7 @@ export function MorePage() {
   const section = location.pathname.replace(/^\/more\//, '').split('/')[0] || 'profile'
 
   const contentMap: Record<string, React.ReactNode> = {
-    profile: <div className="space-y-4"><ProfileGoalForm /><AllergyConstraintsForm /></div>,
+    profile: <ProfileGoalForm />,
     training: <TrainingModeSettingsForm />,
     appearance: <AppearanceSettings />,
     modules: <ModuleSettingsPanel />,
@@ -166,9 +208,9 @@ export function MorePage() {
       </div>
     ),
     danger: <DangerZone />,
-    ai: <AiBridgeContainer />,
+    ai: <LazyBoundary><AiBridgeContainer /></LazyBoundary>,
     about: <AboutCard />,
-    developer: <DeveloperPanel />,
+    ...(DeveloperPanel ? { developer: <DeveloperPanel /> } : {}),
   }
 
   const activeSection = section in contentMap ? section : 'profile'
@@ -177,7 +219,7 @@ export function MorePage() {
     <div className="min-w-0 space-y-4">
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-accent-text">More</p>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-accent-text">{t.nav.more}</p>
           <h2 className="mt-1 text-2xl font-semibold text-ink-hi">{t.more.subtitle}</h2>
         </div>
       </div>
@@ -216,4 +258,4 @@ export function MorePage() {
   )
 }
 
-const APP_VERSION = '0.7.3'
+const APP_VERSION = version

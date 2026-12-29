@@ -16,6 +16,8 @@ export const TrainingDayContextSchema = z.object({
   durationMinutes: z.number().int().min(0).max(600),
   seasonPhase: SeasonPhaseSchema,
   customMode: TrainingModePresetSchema.optional(),
+  /** The chosen preset. Two presets can share a sport type. */
+  presetId: z.string().min(1).optional(),
   createdAt: z.string().datetime().optional(),
 })
 

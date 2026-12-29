@@ -1,34 +1,19 @@
-import { X } from 'lucide-react'
 import { useAiPromptGenerator } from '@/hooks/useAiPromptGenerator'
-import { Button } from '@/components/ui/button'
 import { Field, SelectInput, TextInput } from '@/components/ui/field'
 import { useT } from '@/i18n'
 import { PromptCopyCard } from '@/components/ai-bridge/PromptCopyCard'
 import type { PromptMode } from '@/services/promptSynthesizerService'
+import { Dialog } from '@/components/ui/dialog'
+import { Alert } from '@/components/ui/alert'
 
 type Props = { open: boolean; onClose: () => void }
 
 export function PromptGeneratorModal({ open, onClose }: Props) {
   const generator = useAiPromptGenerator()
   const { t } = useT()
-  if (!open) return null
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/90 p-4">
-      <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-lg border border-slate-700 bg-slate-900 p-5 shadow-2xl">
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="text-xs uppercase tracking-wide text-emerald-400">{t.more.aiBridgeTag}</p>
-            <h2 className="text-lg font-semibold text-slate-100">
-              {generator.mode === 'meal' ? t.more.mealPromptTitle : t.more.logConvertTitle}
-            </h2>
-          </div>
-          <Button type="button" size="sm" variant="ghost" onClick={onClose} aria-label={t.more.closePrompt}>
-            <X className="h-4 w-4" />
-          </Button>
-        </div>
-
-        <div className="mt-4">
+    <Dialog open={open} onClose={onClose} size="lg" eyebrow={t.more.aiBridgeTag} title={generator.mode === 'meal' ? t.more.mealPromptTitle : t.more.logConvertTitle}>
+        <div>
           <Field label={t.more.promptMode}>
             <SelectInput value={generator.mode} onChange={(event) => generator.setMode(event.target.value as PromptMode)}>
               <option value="meal">{t.more.suggestMeal}</option>
@@ -66,15 +51,17 @@ export function PromptGeneratorModal({ open, onClose }: Props) {
               <textarea
                 value={generator.sourceText}
                 onChange={(event) => generator.setSourceText(event.target.value)}
-                placeholder={'Monday breakfast: 80g oats, 250ml milk, 1 banana\nLunch: 150g chicken, 200g rice...'}
-                className="min-h-32 w-full rounded-md border border-slate-700 bg-slate-950 p-3 text-xs text-slate-100 outline-none focus:border-emerald-400"
+                placeholder={t.ai.trackedExample}
+                className="min-h-32 w-full rounded-md border border-line bg-surface-0 p-3 text-xs text-ink-hi outline-none focus:border-accent"
               />
             </Field>
-            <p className="mt-2 text-xs text-slate-500">
+            <p className="mt-2 text-xs text-ink-low">
               {t.more.jsonToFileHint}
             </p>
           </div>
         )}
+
+        {generator.mode === 'meal' && generator.targetReached ? <Alert className="mt-3">{t.planner.reached}</Alert> : null}
 
         <div className="mt-4">
           <PromptCopyCard
@@ -85,7 +72,6 @@ export function PromptGeneratorModal({ open, onClose }: Props) {
             onCopy={() => void generator.copyPrompt()}
           />
         </div>
-      </div>
-    </div>
+    </Dialog>
   )
 }

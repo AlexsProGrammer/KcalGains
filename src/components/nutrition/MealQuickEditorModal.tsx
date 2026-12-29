@@ -1,331 +1,239 @@
-import { useEffect, useMemo, useState } from 'react'
+import { DecimalTextInput } from '@/components/ui/decimal-input'
 import { useLiveQuery } from 'dexie-react-hooks'
+import { PencilLine, Plus, Trash2 } from 'lucide-react'
+import { useState } from 'react'
+import { useSelectedDay } from '@/components/app-shell/SelectedDay'
+import { announceLogged } from '@/components/log/announceLogged'
+import { FoodPicker } from '@/components/log/FoodPicker'
+import { favoriteItems } from '@/components/log/LogFoodDialog'
+import { QuickEntryForm } from '@/components/log/QuickEntryForm'
+import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { Dialog, DialogClose } from '@/components/ui/dialog'
+import { SelectInput, TextInput } from '@/components/ui/field'
+import { showToast } from '@/components/ui/toastStore'
 import { db } from '@/db'
 import { useT } from '@/i18n'
-import { MealSchema } from '@/schemas/meal.schema'
-import { MICRONUTRIENT_KEYS, createEmptyMicronutrientTotals, mergeMicronutrientTotals } from '@/services/micronutrientTargetService'
-import { normalizeFoodMicros } from '@/schemas/food.schema'
+import { buildMeal, ITEM_MACROS, itemFromFood, lastUsedGrams, logItems, MEAL_TYPES, mealTypeForTime, scaleItem, sumItemMicros, sumItems, type MealType } from '@/services/mealService'
+import { formatMicronutrient, MICRONUTRIENT_KEYS } from '@/services/micronutrientTargetService'
 import type { Food, Meal, MealItem } from '@/types'
-
-type DraftItem = {
-  foodId: string
-  amountInGrams: number
-  calories: number
-  protein: number
-  carbs: number
-  fat: number
-}
+import { foodName } from '@/utils/foodName'
 
 type MealQuickEditorModalProps = {
   open: boolean
   meal?: Meal | null
+  /** The day of a new meal; the selected day when left out. */
   date?: string
+  mealType?: MealType
   onClose: () => void
-  onSaved?: (message: string) => void
 }
 
-function createEmptyItem(): DraftItem {
-  return {
-    foodId: '',
-    amountInGrams: 0,
-    calories: 0,
-    protein: 0,
-    carbs: 0,
-    fat: 0,
-  }
+export function MealQuickEditorModal({ open, ...props }: MealQuickEditorModalProps) {
+  // Mounted while open, so that every opening starts from the stored meal.
+  return open ? <Editor key={props.meal?.id ?? 'new'} {...props} /> : null
 }
 
-function createDraftFromMeal(meal?: Meal | null, fallbackDate?: string) {
-  const sourceDate = meal?.date ?? fallbackDate ?? new Date().toISOString().slice(0, 10)
-  const sourceMicros = meal?.totalMicros ?? createEmptyMicronutrientTotals()
-
-  return {
-    id: meal?.id ?? crypto.randomUUID(),
-    date: sourceDate,
-    mealType: meal?.mealType ?? 'breakfast',
-    items: meal?.items.length ? meal.items.map((item) => ({
-      foodId: item.foodId,
-      amountInGrams: item.amountInGrams,
-      calories: item.calories,
-      protein: item.protein,
-      carbs: item.carbs,
-      fat: item.fat,
-    })) : [createEmptyItem()],
-    totalCalories: meal?.totalCalories ?? 0,
-    totalProtein: meal?.totalProtein ?? 0,
-    totalCarbs: meal?.totalCarbs ?? 0,
-    totalFat: meal?.totalFat ?? 0,
-    totalMicros: { ...sourceMicros },
-  }
+type Row = {
+  key: string
+  /** What another amount is calculated from. */
+  base: MealItem
+  item: MealItem
+  amount: string
+  /** Values typed in the details, kept as text while typing. */
+  typed: Partial<Record<(typeof ITEM_MACROS)[number], string>>
 }
 
-function applyFoodToItem(food: Food | null | undefined, item: DraftItem): DraftItem {
-  if (!food) return item
+const toRow = (item: MealItem): Row => ({
+  key: crypto.randomUUID(),
+  base: item,
+  item,
+  amount: item.kind === 'food' ? String(item.amountInGrams) : '',
+  typed: {},
+})
 
-  const factor = item.amountInGrams > 0 ? item.amountInGrams / 100 : 1
-  return {
-    ...item,
-    calories: Number((food.calories * factor).toFixed(1)),
-    protein: Number((food.protein * factor).toFixed(1)),
-    carbs: Number((food.carbs * factor).toFixed(1)),
-    fat: Number((food.fat * factor).toFixed(1)),
-  }
-}
+const validAmount = (row: Row) => row.item.kind === 'quick' || (row.amount.trim() !== '' && Number(row.amount) > 0)
 
-export function MealQuickEditorModal({ open, meal, date, onClose, onSaved }: MealQuickEditorModalProps) {
-  const { t } = useT()
-  const foods = useLiveQuery(() => db.foods.orderBy('name').toArray(), [], []) as Food[] | undefined
-  const [draft, setDraft] = useState(() => createDraftFromMeal(meal, date))
+function Editor({ meal, date: initialDate, mealType: initialType, onClose }: Omit<MealQuickEditorModalProps, 'open'>) {
+  const { t, locale, format } = useT()
+  const selectedDay = useSelectedDay()
+  const [date, setDate] = useState(meal?.date ?? initialDate ?? selectedDay.dateKey)
+  const [mealType, setMealType] = useState<MealType>(meal?.mealType ?? initialType ?? mealTypeForTime())
+  const [rows, setRows] = useState<Row[]>(() => meal?.items.map(toRow) ?? [])
+  const [adding, setAdding] = useState<'food' | 'quick' | null>(meal ? null : 'food')
+  const [showErrors, setShowErrors] = useState(false)
+  const [saveFailed, setSaveFailed] = useState(false)
+  const snapshot = () => JSON.stringify([date, mealType, rows.map((row) => [row.item, row.amount, row.typed])])
+  const [initial] = useState(snapshot)
 
-  useEffect(() => {
-    setDraft(createDraftFromMeal(meal, date))
-  }, [meal, date, open])
-
-  const foodOptions = useMemo(() => foods ?? [], [foods])
-
-  function updateField<K extends keyof typeof draft>(field: K, value: (typeof draft)[K]) {
-    setDraft((current) => ({ ...current, [field]: value }))
-  }
-
-  function recalculateTotals(nextItems: DraftItem[]) {
-    const totals = nextItems.reduce(
-      (acc, item) => {
-        const food = foodOptions.find((entry) => entry.id === item.foodId)
-        const factor = Math.max(item.amountInGrams, 0) / 100
-        const itemCalories = Number.isFinite(item.calories) ? item.calories : food ? food.calories * factor : 0
-        const itemProtein = Number.isFinite(item.protein) ? item.protein : food ? food.protein * factor : 0
-        const itemCarbs = Number.isFinite(item.carbs) ? item.carbs : food ? food.carbs * factor : 0
-        const itemFat = Number.isFinite(item.fat) ? item.fat : food ? food.fat * factor : 0
-
-        const micros = normalizeFoodMicros(food?.micros as Record<string, unknown> | undefined)
-        const microTotals = createEmptyMicronutrientTotals()
-        for (const key of MICRONUTRIENT_KEYS) {
-          const microValue = micros[key] ?? 0
-          microTotals[key] = (microTotals[key] ?? 0) + ((microValue * factor) || 0)
-        }
-
-        return {
-          calories: acc.calories + itemCalories,
-          protein: acc.protein + itemProtein,
-          carbs: acc.carbs + itemCarbs,
-          fat: acc.fat + itemFat,
-          micros: mergeMicronutrientTotals(acc.micros, microTotals),
-        }
-      },
-      { calories: 0, protein: 0, carbs: 0, fat: 0, micros: createEmptyMicronutrientTotals() },
-    )
-
-    setDraft((current) => ({
-      ...current,
-      items: nextItems,
-      totalCalories: Number(totals.calories.toFixed(1)),
-      totalProtein: Number(totals.protein.toFixed(1)),
-      totalCarbs: Number(totals.carbs.toFixed(1)),
-      totalFat: Number(totals.fat.toFixed(1)),
-      totalMicros: totals.micros,
-    }))
+  const foodIds = [...new Set(rows.map((row) => row.item.foodId))]
+  const foods = useLiveQuery(() => db.foods.bulkGet(foodIds), [foodIds.join()], [] as Array<Food | undefined>)
+  const foodById = new Map(foods.flatMap((food) => (food ? [[food.id, food] as const] : [])))
+  const name = (item: MealItem) => {
+    const food = foodById.get(item.foodId)
+    return food ? foodName(food, locale) : item.name || t.log.deletedFood
   }
 
-  function updateItem(index: number, patch: Partial<DraftItem>) {
-    setDraft((current) => {
-      const nextItems = current.items.map((item, itemIndex) => {
-        if (itemIndex !== index) return item
+  const items = rows.map((row) => row.item)
+  const totals = sumItems(items)
+  const micros = sumItemMicros(items)
 
-        const nextItem = { ...item, ...patch }
-        if (patch.foodId !== undefined) {
-          const selectedFood = foodOptions.find((food) => food.id === patch.foodId)
-          const grams = Number(nextItem.amountInGrams) > 0 ? Number(nextItem.amountInGrams) : 100
-          return applyFoodToItem(selectedFood, { ...nextItem, amountInGrams: grams })
-        }
+  const add = (...added: MealItem[]) => setRows((current) => [...current, ...added.map(toRow)])
+  const change = (key: string, update: (row: Row) => Row) => setRows((current) => current.map((row) => (row.key === key ? update(row) : row)))
 
-        if (patch.amountInGrams !== undefined && patch.foodId === undefined) {
-          const selectedFood = foodOptions.find((food) => food.id === item.foodId)
-          return applyFoodToItem(selectedFood, { ...nextItem, amountInGrams: Number(nextItem.amountInGrams) || 0 })
-        }
+  async function addFood(food: Food) {
+    const grams = (await lastUsedGrams(food.id)) ?? (food.servingSize > 0 ? food.servingSize : 100)
+    add(itemFromFood(food, grams, locale))
+  }
 
-        return nextItem
-      })
-
-      recalculateTotals(nextItems)
-      return current
+  function setAmount(key: string, amount: string) {
+    change(key, (row) => {
+      const grams = Number(amount)
+      const item = grams > 0 ? scaleItem(row.base, grams, foodById.get(row.base.foodId)) : row.item
+      return { ...row, amount, item, typed: {} }
     })
   }
 
-  function addItem() {
-    setDraft((current) => {
-      const nextItems = [...current.items, createEmptyItem()]
-      recalculateTotals(nextItems)
-      return current
+  function setMacro(key: string, macro: (typeof ITEM_MACROS)[number], value: string) {
+    change(key, (row) => {
+      const number = Number(value)
+      const item = Number.isFinite(number) && number >= 0 ? { ...row.item, [macro]: number } : row.item
+      return { ...row, item, base: item, typed: { ...row.typed, [macro]: value } }
     })
   }
 
-  function removeItem(index: number) {
-    setDraft((current) => {
-      const nextItems = current.items.filter((_, itemIndex) => itemIndex !== index)
-      recalculateTotals(nextItems)
-      return current
-    })
+  const invalidMacro = (row: Row, macro: (typeof ITEM_MACROS)[number]) => {
+    const text = row.typed[macro]
+    return text !== undefined && !(text.trim() !== '' && Number(text) >= 0)
   }
 
-  function updateMicronutrient(key: string, rawValue: string) {
-    const value = Number(rawValue)
-    setDraft((current) => ({
-      ...current,
-      totalMicros: {
-        ...current.totalMicros,
-        [key]: Number.isFinite(value) ? value : 0,
-      },
-    }))
-  }
+  async function save() {
+    setShowErrors(true)
+    setSaveFailed(false)
+    if (!date || rows.length === 0 || !rows.every(validAmount) || rows.some((row) => ITEM_MACROS.some((macro) => invalidMacro(row, macro)))) return
 
-  async function saveMeal() {
-    const sanitizedItems = draft.items
-      .filter((item) => item.foodId.trim() || item.amountInGrams > 0)
-      .map((item) => ({
-        foodId: item.foodId.trim() || `manual-${crypto.randomUUID()}`,
-        amountInGrams: Number(item.amountInGrams) || 0,
-        calories: Number(item.calories) || 0,
-        protein: Number(item.protein) || 0,
-        carbs: Number(item.carbs) || 0,
-        fat: Number(item.fat) || 0,
-      })) satisfies MealItem[]
-
-    const nextMeal = MealSchema.parse({
-      id: draft.id,
-      date: draft.date,
-      mealType: draft.mealType,
-      items: sanitizedItems,
-      totalCalories: Number(draft.totalCalories) || 0,
-      totalProtein: Number(draft.totalProtein) || 0,
-      totalCarbs: Number(draft.totalCarbs) || 0,
-      totalFat: Number(draft.totalFat) || 0,
-      totalMicros: draft.totalMicros,
-    })
-
-    if (meal) {
-      await db.meals.put(nextMeal)
-      onSaved?.('Meal updated.')
-    } else {
-      await db.meals.add(nextMeal)
-      onSaved?.('Meal added to today\'s log.')
+    try {
+      if (meal) {
+        await db.meals.put(buildMeal({ id: meal.id, date, mealType, items }, meal))
+        showToast(t.common.mealSaved)
+      } else {
+        announceLogged(await logItems(date, mealType, items))
+      }
+      onClose()
+    } catch {
+      setSaveFailed(true)
     }
-
-    onClose()
   }
-
-  if (!open) return null
 
   return (
-    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-surface-0/70 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Meal editor">
-      <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-line bg-surface-1 p-4 shadow-2xl">
-        <div className="mb-4 flex items-center justify-between gap-3">
-          <div>
-            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-accent-text">Meal</p>
-            <h3 className="text-lg font-semibold text-ink-hi">{meal ? 'Meal details' : 'Add meal'}</h3>
-          </div>
-          <Button type="button" variant="ghost" size="icon" onClick={onClose} aria-label="Close meal editor">×</Button>
+    <Dialog
+      open
+      onClose={onClose}
+      size="lg"
+      eyebrow={t.nutrition.mealLabel}
+      title={meal ? t.nutrition.mealDetails : t.nutrition.addMealTitle}
+      dirty={snapshot() !== initial}
+      footer={
+        <>
+          {showErrors && rows.length === 0 ? <p role="alert" className="w-full text-xs text-danger">{t.log.emptyMeal}</p> : null}
+          <DialogClose asChild><Button type="button" variant="secondary">{t.common.close}</Button></DialogClose>
+          <Button type="button" onClick={() => void save()}>{t.nutrition.saveMeal}</Button>
+        </>
+      }
+    >
+      <div className="grid grid-cols-2 gap-3">
+        <label className="min-w-0">
+          <span className="mb-1 block text-xs font-medium text-ink-low">{t.log.day}</span>
+          <TextInput type="date" value={date} aria-invalid={showErrors && !date} onChange={(event) => setDate(event.target.value)} />
+          {showErrors && !date ? <span role="alert" className="mt-1 block text-xs text-danger">{t.log.dayError}</span> : null}
+        </label>
+        <label className="min-w-0">
+          <span className="mb-1 block text-xs font-medium text-ink-low">{t.log.meal}</span>
+          <SelectInput value={mealType} onChange={(event) => setMealType(event.target.value as MealType)}>
+            {MEAL_TYPES.map((type) => <option key={type} value={type}>{t.common.mealTypes[type]}</option>)}
+          </SelectInput>
+        </label>
+      </div>
+
+      <div className="mt-4 space-y-3">
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" size="sm" variant={adding === 'food' ? 'tonal' : 'secondary'} aria-expanded={adding === 'food'} onClick={() => setAdding(adding === 'food' ? null : 'food')}>
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            {t.log.addFood}
+          </Button>
+          <Button type="button" size="sm" variant={adding === 'quick' ? 'tonal' : 'secondary'} aria-expanded={adding === 'quick'} onClick={() => setAdding(adding === 'quick' ? null : 'quick')}>
+            <PencilLine className="h-4 w-4" aria-hidden="true" />
+            {t.log.quickEntry}
+          </Button>
         </div>
+        {adding === 'food' ? (
+          <FoodPicker
+            onSelect={(food) => void addFood(food)}
+            onSelectFavorite={(favorite) => void favoriteItems(favorite, locale).then((added) => add(...added))}
+          />
+        ) : null}
+        {adding === 'quick' ? <QuickEntryForm submitLabel={t.log.addEntry} onAdd={(item) => { add(item); setAdding(null) }} /> : null}
+      </div>
 
-        <div className="grid gap-3 sm:grid-cols-2">
-          <label className="text-[10px] uppercase tracking-[0.12em] text-ink-low">
-            Date
-            <input type="date" value={draft.date} onChange={(event) => updateField('date', event.target.value)} className="mt-1 min-h-9 w-full rounded-md border border-line bg-surface-0 px-2 text-sm text-ink-hi" />
-          </label>
-          <label className="text-[10px] uppercase tracking-[0.12em] text-ink-low">
-            Meal type
-            <select value={draft.mealType} onChange={(event) => updateField('mealType', event.target.value as Meal['mealType'])} className="mt-1 min-h-9 w-full rounded-md border border-line bg-surface-0 px-2 text-sm text-ink-hi">
-              {(['breakfast', 'lunch', 'dinner', 'snack'] as const).map((type) => <option key={type} value={type}>{t.common.mealTypes[type]}</option>)}
-            </select>
-          </label>
-        </div>
+      <ul className="mt-4 space-y-2">
+        {rows.map((row) => (
+          <li key={row.key} className="rounded-lg border border-line bg-surface-0 p-3">
+            <div className="flex items-center gap-2">
+              <span className="min-w-0 flex-1 truncate font-medium text-ink-hi">{name(row.item)}</span>
+              <span className="num shrink-0 text-xs">{format.energy(row.item.calories)} {t.common.kcal}</span>
+              {row.item.kind === 'food' ? (
+                <DecimalTextInput
+                  className="w-20 shrink-0"
+                  value={row.amount}
+                  aria-label={t.log.amountFor.replace('{name}', name(row.item))}
+                  aria-invalid={showErrors && !validAmount(row)}
+                  onText={(text) => setAmount(row.key, text)}
+                />
+              ) : null}
+              <Button type="button" variant="ghost" size="icon" className="shrink-0" aria-label={t.log.removeNamed.replace('{name}', name(row.item))} onClick={() => setRows((current) => current.filter((entry) => entry.key !== row.key))}>
+                <Trash2 className="h-4 w-4" aria-hidden="true" />
+              </Button>
+            </div>
+            {showErrors && !validAmount(row) ? <p role="alert" className="mt-1 text-xs text-danger">{t.log.amountError}</p> : null}
+          </li>
+        ))}
+      </ul>
 
-        <div className="mt-4 grid gap-3 sm:grid-cols-4">
-          {[
-            ['totalCalories', 'Calories'],
-            ['totalProtein', 'Protein'],
-            ['totalCarbs', 'Carbs'],
-            ['totalFat', 'Fat'],
-          ].map(([field, label]) => (
-            <label key={field} className="text-[10px] uppercase tracking-[0.12em] text-ink-low">
-              {label}
-              <input
-                type="number"
-                min="0"
-                step="1"
-                value={draft[field as keyof typeof draft] as number}
-                onChange={(event) => updateField(field as 'totalCalories' | 'totalProtein' | 'totalCarbs' | 'totalFat', Number(event.target.value))}
-                className="mt-1 min-h-9 w-full rounded-md border border-line bg-surface-0 px-2 text-sm text-ink-hi"
-              />
-            </label>
-          ))}
-        </div>
+      {rows.length > 0 ? (
+        <p className="num mt-3 font-medium text-ink-hi">
+          {t.log.total}: {format.energy(totals.calories)} {t.common.kcal} · {t.common.protein} {format.macro(totals.protein)} g · {t.common.carbs} {format.macro(totals.carbs)} g · {t.common.fat} {format.macro(totals.fat)} g
+        </p>
+      ) : null}
+      {saveFailed ? <Alert className="mt-3" variant="error">{t.log.saveFailed}</Alert> : null}
 
-        <div className="mt-5 rounded-xl border border-line bg-surface-0 p-3">
-          <div className="mb-3 flex items-center justify-between gap-2">
-            <h4 className="text-xs font-semibold uppercase tracking-[0.12em] text-ink-low">Items</h4>
-            <Button type="button" size="sm" variant="secondary" onClick={addItem}>Add item</Button>
-          </div>
-
-          <div className="space-y-3">
-            {draft.items.map((item, index) => (
-              <div key={`${item.foodId}-${index}`} className="rounded-lg border border-line bg-surface-1 p-3">
-                <div className="grid gap-2 sm:grid-cols-[1.2fr_0.8fr_0.8fr_auto]">
-                  <label className="text-[10px] uppercase tracking-[0.12em] text-ink-low">
-                    Food
-                    <select value={item.foodId} onChange={(event) => updateItem(index, { foodId: event.target.value })} className="mt-1 min-h-9 w-full rounded-md border border-line bg-surface-0 px-2 text-sm text-ink-hi">
-                      <option value="">Custom</option>
-                      {foodOptions.map((food) => <option key={food.id} value={food.id}>{food.name}</option>)}
-                    </select>
-                  </label>
-
-                  <label className="text-[10px] uppercase tracking-[0.12em] text-ink-low">
-                    Grams
-                    <input type="number" min="0" step="1" value={item.amountInGrams} onChange={(event) => updateItem(index, { amountInGrams: Number(event.target.value) || 0 })} className="mt-1 min-h-9 w-full rounded-md border border-line bg-surface-0 px-2 text-sm text-ink-hi" />
-                  </label>
-
-                  <div className="self-end">
-                    <Button type="button" variant="ghost" size="sm" className="w-full" onClick={() => removeItem(index)}>Remove</Button>
-                  </div>
-                </div>
-
-                <div className="mt-3 grid gap-2 sm:grid-cols-4">
-                  {['calories', 'protein', 'carbs', 'fat'].map((field) => (
-                    <label key={field} className="text-[10px] uppercase tracking-[0.12em] text-ink-low">
-                      {field}
-                      <input type="number" min="0" step="1" value={item[field as keyof DraftItem] as number} onChange={(event) => updateItem(index, { [field]: Number(event.target.value) || 0 } as Partial<DraftItem>)} className="mt-1 min-h-9 w-full rounded-md border border-line bg-surface-0 px-2 text-sm text-ink-hi" />
+      {rows.length > 0 ? (
+        <details className="mt-4 rounded-xl border border-line bg-surface-0 p-3">
+          <summary className="cursor-pointer text-xs font-semibold uppercase tracking-[0.12em] text-ink-low">{t.log.details}</summary>
+          <div className="mt-3 space-y-3">
+            {rows.map((row) => (
+              <fieldset key={row.key}>
+                <legend className="mb-1 text-xs font-medium text-ink-hi">{name(row.item)}</legend>
+                <div className="grid grid-cols-4 gap-2">
+                  {ITEM_MACROS.map((macro) => (
+                    <label key={macro} className="min-w-0">
+                      <span className="mb-1 block truncate text-[10px] text-ink-low">{t.common[macro]}</span>
+                      <DecimalTextInput className="px-2" value={row.typed[macro] ?? String(row.item[macro])} aria-invalid={invalidMacro(row, macro)} onText={(text) => setMacro(row.key, macro, text)} />
+                      {invalidMacro(row, macro) ? <span role="alert" className="mt-1 block text-[10px] text-danger">{t.log.numberError}</span> : null}
                     </label>
                   ))}
                 </div>
-              </div>
+              </fieldset>
             ))}
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs sm:grid-cols-3">
+              {MICRONUTRIENT_KEYS.map((key) => (
+                <div key={key} className="flex justify-between gap-2">
+                  <dt className="text-ink-low">{t.micro[key]}</dt>
+                  <dd className="num">{formatMicronutrient(micros[key], key, locale)}</dd>
+                </div>
+              ))}
+            </dl>
           </div>
-        </div>
-
-        <div className="mt-5 rounded-xl border border-line bg-surface-0 p-3">
-          <h4 className="text-xs font-semibold uppercase tracking-[0.12em] text-ink-low">Micronutrients</h4>
-          <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            {MICRONUTRIENT_KEYS.map((key) => (
-              <label key={key} className="text-[10px] uppercase tracking-[0.12em] text-ink-low">
-                {key.replace(/([A-Z])/g, ' $1').replace(/^./, (char) => char.toUpperCase())}
-                <input
-                  type="number"
-                  min="0"
-                  step="0.1"
-                  value={draft.totalMicros[key] ?? 0}
-                  onChange={(event) => updateMicronutrient(key, event.target.value)}
-                  className="mt-1 min-h-9 w-full rounded-md border border-line bg-surface-0 px-2 text-sm text-ink-hi"
-                />
-              </label>
-            ))}
-          </div>
-        </div>
-
-        <div className="mt-5 flex justify-end gap-2">
-          <Button type="button" variant="secondary" onClick={onClose}>Close</Button>
-          <Button type="button" onClick={() => void saveMeal()}>Save meal</Button>
-        </div>
-      </div>
-    </div>
+        </details>
+      ) : null}
+    </Dialog>
   )
 }

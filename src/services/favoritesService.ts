@@ -32,11 +32,27 @@ export function writeFavoriteMeals(meals: FavoriteMeal[]) {
   window.localStorage.setItem(FAVORITES_KEY, JSON.stringify(meals))
 }
 
-export function addFavoriteMeal(meal: Meal, label?: string): FavoriteMeal {
-  const meals = readFavoriteMeals()
+/** What makes two meals the same: the foods and their amounts, or for quick entries the name. */
+const itemsKey = (items: Meal['items']) =>
+  items
+    .map((item) => (item.kind === 'quick' ? `q:${item.name}:${item.calories}` : `f:${item.foodId}:${item.amountInGrams}`))
+    .sort()
+    .join('|')
+
+export function findFavoriteWithItems(items: Meal['items']): FavoriteMeal | undefined {
+  if (items.length === 0) return undefined
+  const key = itemsKey(items)
+  return readFavoriteMeals().find((favorite) => itemsKey(favorite.items) === key)
+}
+
+/** Returns the existing favorite when one with the same items is already saved. */
+export function addFavoriteMeal(meal: Meal, label: string): FavoriteMeal {
+  const existing = findFavoriteWithItems(meal.items)
+  if (existing) return existing
+
   const favorite: FavoriteMeal = {
     id: crypto.randomUUID(),
-    label: label ?? `${meal.mealType} meal`,
+    label: label.trim(),
     mealType: meal.mealType,
     date: meal.date,
     items: meal.items,
@@ -48,9 +64,12 @@ export function addFavoriteMeal(meal: Meal, label?: string): FavoriteMeal {
     createdAt: new Date().toISOString(),
   }
 
-  const next = [favorite, ...meals.filter((entry) => entry.id !== favorite.id)]
-  writeFavoriteMeals(next)
+  writeFavoriteMeals([favorite, ...readFavoriteMeals()])
   return favorite
+}
+
+export function renameFavoriteMeal(id: string, label: string) {
+  writeFavoriteMeals(readFavoriteMeals().map((favorite) => (favorite.id === id ? { ...favorite, label: label.trim() } : favorite)))
 }
 
 export function removeFavoriteMeal(id: string) {

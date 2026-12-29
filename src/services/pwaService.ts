@@ -4,21 +4,25 @@ type BeforeInstallPromptEvent = Event & {
 }
 
 let deferredPrompt: BeforeInstallPromptEvent | null = null
-let initialized = false
+const listeners = new Set<() => void>()
 
-export function initializePWAInstall(): () => void {
-  if (typeof window === 'undefined' || initialized) return () => undefined
-  initialized = true
-  const handleBeforeInstallPrompt = (event: Event) => {
+function setPrompt(prompt: BeforeInstallPromptEvent | null) {
+  deferredPrompt = prompt
+  listeners.forEach((listener) => listener())
+}
+
+// The browser offers installation once, often before any component is mounted, so listen from the start.
+if (typeof window !== 'undefined') {
+  window.addEventListener('beforeinstallprompt', (event) => {
     event.preventDefault()
-    deferredPrompt = event as BeforeInstallPromptEvent
-  }
-  window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt)
-  return () => {
-    window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt)
-    deferredPrompt = null
-    initialized = false
-  }
+    setPrompt(event as BeforeInstallPromptEvent)
+  })
+  window.addEventListener('appinstalled', () => setPrompt(null))
+}
+
+export function subscribeToInstallPrompt(listener: () => void): () => void {
+  listeners.add(listener)
+  return () => { listeners.delete(listener) }
 }
 
 export function isNativeInstallPromptAvailable(): boolean {
@@ -28,7 +32,7 @@ export function isNativeInstallPromptAvailable(): boolean {
 export async function promptNativeInstall(): Promise<boolean> {
   if (!deferredPrompt) return false
   const prompt = deferredPrompt
-  deferredPrompt = null
+  setPrompt(null)
   await prompt.prompt()
   return (await prompt.userChoice).outcome === 'accepted'
 }

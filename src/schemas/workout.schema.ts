@@ -16,6 +16,7 @@ export const WorkoutSchema = z.object({
   durationMinutes: z.number().nonnegative(),
   caloriesBurned: z.number().nonnegative().optional(),
   sets: z.array(SetSchema),
+  updatedAt: z.string().optional(),
 })
 
 export const ExerciseDefinitionSchema = z.object({
@@ -42,6 +43,13 @@ export const LoggedExerciseSchema = z.object({
   notes: z.string().optional(),
 })
 
+/** The plan day a workout was done for, in the week that starts on `weekStart`. */
+export const PlanReferenceSchema = z.object({
+  planId: z.string().min(1),
+  dayId: z.string().min(1),
+  weekStart: IsoDateSchema,
+})
+
 export const WorkoutLogSchema = z.object({
   id: z.string().uuid(),
   date: IsoDateSchema,
@@ -50,4 +58,9 @@ export const WorkoutLogSchema = z.object({
   title: z.string().min(1),
   exercises: z.array(LoggedExerciseSchema),
   estimatedCaloriesBurned: z.number().nonnegative().optional(),
+  plan: PlanReferenceSchema.optional(),
+  /** Set when a workout is edited in the history; the logger leaves them out. */
+  type: z.enum(['strength', 'cardio', 'other']).optional(),
+  durationMinutes: z.number().nonnegative().optional(),
+  updatedAt: z.string().optional(),
 })

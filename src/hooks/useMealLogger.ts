@@ -1,54 +1,35 @@
 import { db } from '@/db'
-import { MealSchema } from '@/schemas/meal.schema'
-import { calculateMealMicrosFromItems } from '@/services/micronutrientTargetService'
+import { getLocale } from '@/i18n'
+import { itemMicros, logItems, round, type Logged, type MealType } from '@/services/mealService'
 import type { BalancerResult } from '@/types/balancer.types'
-import type { Meal } from '@/types'
+import type { MealItem } from '@/types'
+import { foodName } from '@/utils/foodName'
 
-export type MealType = Meal['mealType']
+export type { MealType }
 
-export async function commitBalancedMealToLog(
-  result: BalancerResult,
-  mealType: MealType,
-  date: string,
-): Promise<Meal> {
-  const itemEntries = result.solution.filter((item) => item.grams > 0)
-  const items = await Promise.all(itemEntries.map(async (item) => {
-    const food = await db.foods.get(item.foodId)
+/** The solver's amounts as meal items. */
+export async function balancedItems(result: BalancerResult): Promise<MealItem[]> {
+  const used = result.solution.filter((item) => item.grams > 0)
+  const foods = await db.foods.bulkGet(used.map((item) => item.foodId))
+
+  return used.map((item, index) => {
+    const food = foods[index]
     return {
       foodId: item.foodId,
+      name: food ? foodName(food, getLocale()) : item.foodId,
+      kind: 'food',
       amountInGrams: item.grams,
-      calories: item.computedCalories,
-      protein: item.computedProtein,
-      carbs: item.computedCarbs,
-      fat: item.computedFat,
-      food,
+      calories: round(item.computedCalories),
+      protein: round(item.computedProtein),
+      carbs: round(item.computedCarbs),
+      fat: round(item.computedFat),
+      micros: food ? itemMicros(food, item.grams) : undefined,
     }
-  }))
-
-  const meal = MealSchema.parse({
-    id: crypto.randomUUID(),
-    date,
-    mealType,
-    items: items.map(({ foodId, amountInGrams, calories, protein, carbs, fat }) => ({
-      foodId,
-      amountInGrams,
-      calories,
-      protein,
-      carbs,
-      fat,
-    })),
-    totalCalories: result.totalMacros.calories,
-    totalProtein: result.totalMacros.protein,
-    totalCarbs: result.totalMacros.carbs,
-    totalFat: result.totalMacros.fat,
-    totalMicros: calculateMealMicrosFromItems(items),
   })
+}
 
-  await db.transaction('rw', db.meals, async () => {
-    await db.meals.add(meal)
-  })
-
-  return meal
+export async function commitBalancedMealToLog(result: BalancerResult, mealType: MealType, date: string): Promise<Logged> {
+  return logItems(date, mealType, await balancedItems(result))
 }
 
 export function useMealLogger() {

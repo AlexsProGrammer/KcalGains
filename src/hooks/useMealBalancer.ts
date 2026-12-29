@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
-import { BalancerInputSchema } from '@/schemas/balancer.schema'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { validateBalancer, type BalancerCheck } from '@/services/balancerValidation'
 import { autoBalanceMeal, solveMealBalance } from '@/services/lpSolverService'
 import type { BalancerResult, IngredientConstraint, MacroTarget } from '@/types/balancer.types'
 import type { Food } from '@/types'
@@ -8,13 +8,17 @@ export type MealBalancerState = {
   targets: MacroTarget
   selectedFoods: Food[]
   constraints: IngredientConstraint[]
+  /** The last one that could be calculated. */
   result: BalancerResult | undefined
-  isCalculating: boolean
+  check: BalancerCheck
   addFood: (food: Food, constraint?: Partial<IngredientConstraint>) => void
   removeFood: (foodId: string) => void
   updateConstraint: (foodId: string, updates: Partial<Omit<IngredientConstraint, 'foodId'>>) => void
+  /** What the user typed; `suggestTargets` leaves these fields alone afterwards. */
   setTargets: (updates: Partial<MacroTarget>) => void
-  recalculate: () => void
+  suggestTargets: (updates: Partial<MacroTarget>) => void
+  resetTargets: (updates: Partial<MacroTarget>) => void
+  hasTypedTargets: boolean
   autoBalance: (proteinFocus?: number) => void
 }
 
@@ -36,11 +40,24 @@ export function useMealBalancer(initialTargets: Partial<MacroTarget> = {}): Meal
   const [selectedFoods, setSelectedFoods] = useState<Food[]>([])
   const [constraints, setConstraints] = useState<IngredientConstraint[]>([])
   const [result, setResult] = useState<BalancerResult>()
-  const [isCalculating, setIsCalculating] = useState(false)
+  const [typed, setTyped] = useState<ReadonlySet<keyof MacroTarget>>(new Set())
+  const typedRef = useRef(typed)
+  typedRef.current = typed
 
   const foodCatalog = useMemo(() => new Map(selectedFoods.map((food) => [food.id, food])), [selectedFoods])
-
+  const check = useMemo(() => validateBalancer(targets, constraints), [targets, constraints])
   function setTargets(updates: Partial<MacroTarget>) {
+    setTyped((current) => new Set([...current, ...(Object.keys(updates) as Array<keyof MacroTarget>).filter((key) => key !== 'priority')]))
+    setTargetState((current) => ({ ...current, ...updates }))
+  }
+
+  function suggestTargets(updates: Partial<MacroTarget>) {
+    const free = Object.fromEntries(Object.entries(updates).filter(([key]) => !typedRef.current.has(key as keyof MacroTarget)))
+    setTargetState((current) => ({ ...current, ...free }))
+  }
+
+  function resetTargets(updates: Partial<MacroTarget>) {
+    setTyped(new Set())
     setTargetState((current) => ({ ...current, ...updates }))
   }
 
@@ -60,45 +77,31 @@ export function useMealBalancer(initialTargets: Partial<MacroTarget> = {}): Meal
     setConstraints((current) => current.map((constraint) => constraint.foodId === foodId ? { ...constraint, ...updates } : constraint))
   }
 
-  function recalculate() {
-    if (constraints.length === 0) {
-      setResult(undefined)
-      return
-    }
-
-    setIsCalculating(true)
-    try {
-      const input = BalancerInputSchema.parse({ targets, ingredients: constraints })
-      setResult(solveMealBalance(input, foodCatalog))
-    } finally {
-      setIsCalculating(false)
-    }
-  }
-
   function autoBalance(proteinFocus = 50) {
-    if (constraints.length === 0) {
-      setResult(undefined)
-      return
-    }
-    const input = BalancerInputSchema.parse({ targets, ingredients: constraints })
-    setResult(autoBalanceMeal(input, foodCatalog, proteinFocus))
+    if (check.input) setResult(autoBalanceMeal(check.input, foodCatalog, proteinFocus))
   }
 
   useEffect(() => {
-    const timeout = window.setTimeout(recalculate, 150)
+    const timeout = window.setTimeout(() => {
+      if (constraints.length === 0) setResult(undefined)
+      else if (check.input) setResult(solveMealBalance(check.input, foodCatalog))
+    }, 150)
     return () => window.clearTimeout(timeout)
-  }, [targets, constraints, foodCatalog])
+  }, [check, foodCatalog])
 
   return {
     addFood,
     autoBalance,
+    check,
     constraints,
-    isCalculating,
-    recalculate,
+    hasTypedTargets: typed.size > 0,
     removeFood,
-    result,
+    // A removed food, such as one with an allergen, must not stay in an old result.
+    result: result?.solution.every((item) => foodCatalog.has(item.foodId)) ? result : undefined,
+    resetTargets,
     selectedFoods,
     setTargets,
+    suggestTargets,
     targets,
     updateConstraint,
   }

@@ -2,15 +2,15 @@ import MiniSearch from 'minisearch'
 import { db } from '@/db'
 import type { Food } from '@/types'
 
-export type FoodSearchResult = Pick<Food, 'id' | 'name' | 'brand' | 'calories' | 'protein' | 'carbs' | 'fat'> & {
+export type FoodSearchResult = Pick<Food, 'id' | 'name' | 'nameEn' | 'brand' | 'calories' | 'protein' | 'carbs' | 'fat'> & {
   score: number
 }
 
 type SearchDocument = FoodSearchResult
 
 const searchIndex = new MiniSearch<SearchDocument>({
-  fields: ['name', 'brand'],
-  storeFields: ['id', 'name', 'brand', 'calories', 'protein', 'carbs', 'fat'],
+  fields: ['name', 'nameEn', 'brand'],
+  storeFields: ['id', 'name', 'nameEn', 'brand', 'calories', 'protein', 'carbs', 'fat'],
 })
 
 let isInitialized = false
@@ -19,6 +19,7 @@ function toSearchDocument(food: Food): SearchDocument {
   return {
     id: food.id,
     name: food.name,
+    nameEn: food.nameEn,
     brand: food.brand,
     calories: food.calories,
     protein: food.protein,

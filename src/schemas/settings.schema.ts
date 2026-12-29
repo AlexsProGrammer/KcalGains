@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { AllergenTagSchema } from '@/schemas/food.schema'
 
 export const SETTINGS_SINGLETON_ID = 'app-settings'
 
@@ -9,6 +10,12 @@ export const LocaleSchema = z.enum(['en', 'de'])
 export const DensitySchema = z.enum(['comfortable', 'compact'])
 export const ReduceMotionSchema = z.enum(['system', 'on', 'off'])
 export const MicronutrientViewSchema = z.enum(['radar', 'list'])
+
+/**
+ * `separate`: the activity level describes daily life, and training days add the preset's calories.
+ * `included`: the activity level already contains sport, and training days add nothing.
+ */
+export const TrainingCaloriesSchema = z.enum(['separate', 'included'])
 
 export const TrainingModePresetSchema = z.object({
   id: z.string().min(1),
@@ -39,7 +46,7 @@ export const DEFAULT_TRAINING_MODES = [
     seasonPhase: 'offseason',
     caloriesDelta: 180,
     proteinDelta: 30,
-    carbsDelta: 60,
+    carbsDelta: 15,
     fatDelta: 0,
     sodiumMgDelta: 0,
     potassiumMgDelta: 200,
@@ -56,7 +63,7 @@ export const DEFAULT_TRAINING_MODES = [
     seasonPhase: 'competition_prep',
     caloriesDelta: 420,
     proteinDelta: 10,
-    carbsDelta: 120,
+    carbsDelta: 95,
     fatDelta: 0,
     sodiumMgDelta: 500,
     potassiumMgDelta: 250,
@@ -73,7 +80,7 @@ export const DEFAULT_TRAINING_MODES = [
     seasonPhase: 'offseason',
     caloriesDelta: 220,
     proteinDelta: 0,
-    carbsDelta: 85,
+    carbsDelta: 55,
     fatDelta: 0,
     sodiumMgDelta: 200,
     potassiumMgDelta: 150,
@@ -90,7 +97,7 @@ export const DEFAULT_TRAINING_MODES = [
     seasonPhase: 'offseason',
     caloriesDelta: 220,
     proteinDelta: 20,
-    carbsDelta: 80,
+    carbsDelta: 35,
     fatDelta: 0,
     sodiumMgDelta: 0,
     potassiumMgDelta: 180,
@@ -116,13 +123,26 @@ export const DEFAULT_TRAINING_MODES = [
   },
 ] satisfies z.input<typeof TrainingModePresetSchema>[]
 
+/** What the food data update changed, shown until the user dismisses it. */
+export const FoodNoticeSchema = z.object({
+  addedAllergens: z.array(AllergenTagSchema).default([]),
+  /** Names of foods whose values may not be per 100 g. */
+  checkFoods: z.array(z.string()).default([]),
+  /** AI imports whose values may be for the whole amount instead of per 100 g. */
+  checkAiFoods: z.array(z.string()).default([]),
+})
+export type FoodNotice = z.infer<typeof FoodNoticeSchema>
+
 export const AppSettingsSchema = z.object({
   id: z.string().min(1).default(SETTINGS_SINGLETON_ID),
   /** When off, every module keeps its own manual targets instead of the resolved ones. */
   moduleChaining: z.boolean().default(true),
   autoWeightFromLogs: z.boolean().default(true),
   autoTargetsFromGoal: z.boolean().default(true),
-  snapshotTargetsToDailyLog: z.boolean().default(true),
+  /** No default, so that the database upgrade can tell whether it was ever chosen. Missing means `separate`. */
+  trainingCalories: TrainingCaloriesSchema.optional(),
+  /** Shown once to users from before this setting existed. */
+  trainingCaloriesNotice: z.boolean().optional(),
   defaultView: ViewModeSchema.default('graph'),
   accent: AccentSchema.default('emerald'),
   todayHero: TodayHeroSchema.default('ring'),
@@ -132,8 +152,12 @@ export const AppSettingsSchema = z.object({
   micronutrientView: MicronutrientViewSchema.default('radar'),
   onboardingCompleted: z.boolean().default(false),
   onboardingDismissed: z.boolean().default(false),
+  foodNotice: FoodNoticeSchema.optional(),
+  /** The plan the user follows. `null` means none; missing means not asked yet. */
+  activePlanId: z.string().nullable().optional(),
   trainingModes: z.array(TrainingModePresetSchema).default(DEFAULT_TRAINING_MODES),
   updatedAt: z.coerce.date().default(() => new Date()),
 })
 
-export const DEFAULT_APP_SETTINGS = AppSettingsSchema.parse({})
+// Dated to the epoch so that untouched defaults never count as newer than a backup.
+export const DEFAULT_APP_SETTINGS = AppSettingsSchema.parse({ updatedAt: new Date(0) })
