@@ -1,6 +1,6 @@
 import { getLabels, labelOf, presetText } from '@/i18n/labels'
 import { useEffect, useMemo, useState } from 'react'
-import { Home, UtensilsCrossed, Dumbbell, TrendingUp, MoreHorizontal, Plus } from 'lucide-react'
+import { Home, UtensilsCrossed, Dumbbell, TrendingUp, MoreHorizontal, Plus, Github } from 'lucide-react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { FoodDataNotice } from '@/components/food/FoodDataNotice'
@@ -152,14 +152,28 @@ export function AppShell() {
                   <h2 className="text-lg font-semibold text-ink-hi">{currentTitle}</h2>
                 </div>
 
-                <Link
-                  to="/train"
-                  aria-label={t.shell.openSession.replace('{mode}', trainingModeLabel)}
-                  className="min-h-touch rounded-xl border border-line bg-surface-1 px-3 py-2 text-center shadow-sm transition-colors hover:bg-surface-2"
-                >
-                  <div className="text-[9px] uppercase tracking-[0.16em] text-ink-low">{t.common.today}</div>
-                  <div className="mt-1 text-sm font-medium text-ink-hi">{trainingModeLabel}</div>
-                </Link>
+                <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-4">
+                    <a
+                      href="https://github.com/AlexsProgrammer/KcalGains"
+                      target="_blank"
+                      rel="noreferrer"
+                      aria-label={t.more.github}
+                      className="rounded-full p-2 transition-colors hover:bg-surface-2 focus:bg-surface-2 focus:outline-none"
+                    >
+                      <Github size={20} />
+                    </a>
+                  </div>
+
+                  <Link
+                    to="/train"
+                    aria-label={t.shell.openSession.replace('{mode}', trainingModeLabel)}
+                    className="min-h-touch rounded-xl border border-line bg-surface-1 px-3 py-2 text-center shadow-sm transition-colors hover:bg-surface-2"
+                  >
+                    <div className="text-[9px] uppercase tracking-[0.16em] text-ink-low">{t.common.today}</div>
+                    <div className="mt-1 text-sm font-medium text-ink-hi">{trainingModeLabel}</div>
+                  </Link>
+                </div>
               </div>
             </header>
 
