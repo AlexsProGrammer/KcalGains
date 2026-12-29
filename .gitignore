@@ -1,4 +1,5 @@
 .kilo
+test-results/
 
 # Dependencies
 node_modules/

@@ -4,6 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useSearchParams } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
+import { DatePicker } from '@/components/ui/date-picker'
 import { ProgressBar, ProgressRing } from '@/components/ui/progress'
 import { db } from '@/db'
 import { useDynamicTargets } from '@/hooks/useDynamicTargets'
@@ -33,10 +34,6 @@ function getDayStart(date: Date) {
   const next = new Date(date)
   next.setHours(0, 0, 0, 0)
   return next
-}
-
-function buildDateLabel(date: Date) {
-  return new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', weekday: 'short' }).format(date)
 }
 
 function toNumber(value: number | undefined, fallback: number) {
@@ -270,9 +267,12 @@ export function TodayPage() {
             <ArrowRight className="h-4 w-4" />
           </Button>
         </div>
-        <div className="rounded-full border border-line bg-surface-1 px-3 py-1.5 text-sm font-medium text-ink-hi">
-          {buildDateLabel(selected)}
-        </div>
+        <DatePicker
+          value={selectedDate}
+          onChange={setSelectedDate}
+          maxDate={todayKey}
+          todayKey={todayKey}
+        />
       </div>
 
       {renderHero()}
