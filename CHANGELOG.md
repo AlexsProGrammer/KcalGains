@@ -13,6 +13,9 @@
 ### Added
 - More > Data reminds you when no full backup was exported from this device for 30 days.
 
+### Fixed
+- A starter plan created in the middle of the week no longer stores the earlier days of that week as fixed training days.
+
 ## 0.7.14 – 2026-12-29
 
 ### Please check after updating

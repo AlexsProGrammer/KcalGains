@@ -41,10 +41,15 @@ beforeEach(async () => {
   localStorage.clear()
   sessionStorage.clear()
 })
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+})
 
 describe('setup wizard', () => {
   it('can be finished on an empty database and saves profile, weight and plan', async () => {
+    // Mid-week, so that the starter plan has days before today.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 30, 12) })
     await openWizard()
     await fillWizard()
     await finish()

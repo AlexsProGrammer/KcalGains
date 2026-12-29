@@ -204,11 +204,13 @@ export async function addPlan(plan: TrainingPlan): Promise<TrainingPlan> {
 export async function followPlan(planId: string | null): Promise<void> {
   await db.transaction('rw', planTables(), async () => {
     const active = await loadActivePlan()
-    if (active) await keepPastDays(active)
-
     const next = readPlans(await db.trainingPlans.toArray()).plans.find((plan) => plan.id === planId)
     const today = toDateKey()
-    if (next && getPlannedDay(next, today) === null && getWeekStart(next.weekStart ?? today) <= today) {
+    const restarts = Boolean(next && getPlannedDay(next, today) === null && getWeekStart(next.weekStart ?? today) <= today)
+    // Following the same plan on changes no past day. That includes a new, single plan.
+    if (active && (active.id !== planId || restarts)) await keepPastDays(active)
+
+    if (next && restarts) {
       await db.trainingPlans.put(TrainingPlanSchema.parse({ ...next, weekStart: getWeekStart(today) }))
     }
 
