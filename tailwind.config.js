@@ -108,6 +108,10 @@ export default {
           from: { opacity: '0' },
           to: { opacity: '1' },
         },
+        'page-in': {
+          from: { opacity: '0', transform: 'translateY(12px)' },
+          to: { opacity: '1', transform: 'translateY(0)' },
+        },
         'sheet-up': {
           from: { transform: 'translateY(100%)' },
           to: { transform: 'translateY(0)' },
@@ -119,6 +123,7 @@ export default {
       },
       animation: {
         'fade-in': 'fade-in 160ms cubic-bezier(0.2, 0, 0, 1)',
+        'page-in': 'page-in 200ms ease-out',
         'sheet-up': 'sheet-up 260ms cubic-bezier(0.2, 0, 0, 1)',
         'scale-in': 'scale-in 160ms cubic-bezier(0.2, 0, 0, 1)',
       },

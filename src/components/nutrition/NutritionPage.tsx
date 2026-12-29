@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
+import { LazyBoundary } from '@/components/app-shell/LazyBoundary'
+import { useEffect, useMemo, useState, lazy } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { CalendarRange, ChartColumn, Dumbbell, Plus, Star, Trash2, UtensilsCrossed } from 'lucide-react'
@@ -8,8 +9,6 @@ import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { SegmentedControl } from '@/components/ui/segmented'
 import { StatCard } from '@/components/ui/stat-card'
 import { db } from '@/db'
-import { AutoMealPlanner } from '@/components/planner/AutoMealPlanner'
-import { BalancerContainer } from '@/components/balancer/BalancerContainer'
 import { FoodManagement } from '@/components/food/FoodManagement'
 import { MealLogCard } from '@/components/nutrition/MealLogCard'
 import { MealQuickEditorModal } from '@/components/nutrition/MealQuickEditorModal'
@@ -27,6 +26,9 @@ import { favoriteItems } from '@/components/log/LogFoodDialog'
 import { SaveFavoriteDialog } from '@/components/nutrition/SaveFavoriteDialog'
 import { sumMeals } from '@/services/daySummaryService'
 import { deleteWithUndo } from '@/services/deleteWithUndo'
+
+const AutoMealPlanner = lazy(() => import('@/components/planner/AutoMealPlanner').then((module) => ({ default: module.AutoMealPlanner })))
+const BalancerContainer = lazy(() => import('@/components/balancer/BalancerContainer').then((module) => ({ default: module.BalancerContainer })))
 
 function FavoritesTab() {
   const { t, locale, format } = useT()
@@ -218,8 +220,8 @@ export function NutritionPage() {
       {activeTab === 'favorites' ? <FavoritesTab /> : null}
       {activeTab === 'barcode' ? <BarcodeNutritionTab /> : null}
       {activeTab === 'micros' ? <MicronutrientRadar meals={meals} offsets={offsets} /> : null}
-      {activeTab === 'plan' ? <AutoMealPlanner /> : null}
-      {activeTab === 'balance' ? <BalancerContainer /> : null}
+      {activeTab === 'plan' ? <LazyBoundary><AutoMealPlanner /></LazyBoundary> : null}
+      {activeTab === 'balance' ? <LazyBoundary><BalancerContainer /></LazyBoundary> : null}
       {activeTab === 'library' ? <FoodManagement /> : null}
 
       <MealQuickEditorModal

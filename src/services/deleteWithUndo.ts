@@ -1,6 +1,6 @@
 import { showToast } from '@/components/ui/toastStore'
 import { restoreUnchanged } from '@/db/timestamps'
-import { dictionaries, getLocale } from '@/i18n'
+import { getDictionary, getLocale } from '@/i18n'
 
 export const UNDO_DURATION_MS = 6000
 
@@ -16,7 +16,7 @@ export async function deleteWithUndo<T extends { id: string }>(table: UndoableTa
   // The stored record, not the caller's copy, which a page may have reshaped for display.
   const stored = (await table.get?.(record.id)) ?? record
   await table.delete(record.id)
-  showToast(dictionaries[getLocale()].common.deletedItem.replace('{name}', label), {
+  showToast(getDictionary(getLocale()).common.deletedItem.replace('{name}', label), {
     duration: UNDO_DURATION_MS,
     onUndo: () => void table.put(restoreUnchanged(stored)),
   })

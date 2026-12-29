@@ -1,3 +1,4 @@
+import { mealRepairNames, presetTexts } from '@/i18n/shared'
 import type { Dictionary } from '@/i18n/en'
 
 export const de: Dictionary = {
@@ -227,8 +228,8 @@ export const de: Dictionary = {
     scan: 'Scannen',
     searchOnline: 'In Open Food Facts suchen',
     online: 'Open Food Facts',
-    quickEntry: 'Schnelleintrag',
-    otherEntry: 'Sonstiges',
+    quickEntry: mealRepairNames.de.quickEntry,
+    otherEntry: mealRepairNames.de.otherEntry,
     quickName: 'Name',
     quickCalories: 'Kalorien (kcal)',
     optionalMacro: '{macro} (g, optional)',
@@ -236,7 +237,7 @@ export const de: Dictionary = {
     quickCaloriesError: 'Gib die Kalorien ein (0 ist erlaubt).',
     numberError: 'Gib 0 oder mehr ein.',
     addEntry: 'Eintrag hinzufügen',
-    deletedFood: 'Gelöschtes Lebensmittel',
+    deletedFood: mealRepairNames.de.deletedFood,
     total: 'Gesamt',
     details: 'Details',
     emptyMeal: 'Füge mindestens ein Lebensmittel oder einen Schnelleintrag hinzu.',
@@ -690,6 +691,9 @@ export const de: Dictionary = {
     danger: 'Gefahr',
     developer: 'Entwickler',
     aboutTitle: 'Über KcalGains',
+    installApp: 'App installieren',
+    installUseSafari: 'Öffne diese Seite in Safari, um die App zu installieren.',
+    installUseMenu: 'Zum Installieren wähle im Browsermenü „Installieren“ oder „Zum Startbildschirm hinzufügen“, falls angeboten.',
     aboutBody: 'Ein Local-First-Workspace für Fitness und Ernährung für tägliches Tracking, Makroplanung und Offline-Zuverlässigkeit.',
     author: "Autor",
     license: 'Lizenz',
@@ -1148,33 +1152,7 @@ export const de: Dictionary = {
     vitaminB12Mcg: 'Vitamin B12',
     vitaminCMg: 'Vitamin C',
   },
-  presets: {
-    strength: {
-      label: 'Krafttraining',
-      description: 'Krafttrainingstag',
-      notes: 'Protein und Glykogen für das Krafttraining.',
-    },
-    mma: {
-      label: 'MMA',
-      description: 'Kampfsporttag',
-      notes: 'Mehr Glykogen und Elektrolyte.',
-    },
-    cardio: {
-      label: 'Ausdauer',
-      description: 'Konditionseinheit',
-      notes: 'Energie und Flüssigkeit für Ausdauertraining.',
-    },
-    hypertrophy: {
-      label: 'Hypertrophie',
-      description: 'Muskelaufbautag',
-      notes: 'Mehr Volumen und Unterstützung der Erholung.',
-    },
-    rest: {
-      label: 'Ruhetag',
-      description: 'Erholungstag',
-      notes: 'Basis für Erholung und Erhalt.',
-    },
-  },
+  presets: presetTexts.de,
   allergen: {
     gluten: 'Gluten',
     lactose: 'Milch / Laktose',
@@ -1188,8 +1166,9 @@ export const de: Dictionary = {
     fructose: 'Fruktose',
   },
   app: {
+    reload: 'Neu laden',
+    reloadToContinue: 'Lade neu, um fortzufahren. Verbinde dich nach einem Update einmal mit dem Internet.',
     somethingWentWrong: 'Etwas ist schiefgelaufen',
     pageCouldNotLoad: 'Diese Seite konnte nicht geladen werden',
-    tryAgain: 'Versuche es erneut oder lade die Seite erneut neu.',
   },
 }

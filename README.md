@@ -152,6 +152,8 @@ From there, you can launch it like a normal app, without needing the browser ope
 
 ### PC / desktop
 
+When the browser offers installation, you can also use **More > About > Install app**.
+
 On desktop browsers, you can also install the app through the browser menu:
 
 - Chrome / Edge: install from the address bar or menu
@@ -235,6 +237,15 @@ The current smoke suite covers:
 - dynamic target resolution with training context adjustments
 - default configuration safety for the app settings schema
 
+### Browser tests and start size
+
+```bash
+pnpm test:e2e   # builds the app and runs Playwright
+pnpm build && pnpm size
+```
+
+`pnpm size` fails when the JavaScript for the first page grows above 250 kB compressed. The deploy workflow runs it too. Load new pages and large libraries with `lazy()` or `import()`.
+
 ### Manual QA checklist
 
 Use the app-level regression checklist in [QA_CHECKLIST.md](QA_CHECKLIST.md) before shipping a feature pass. It covers:
@@ -276,20 +287,26 @@ This app is intentionally local-first. It is not designed as a cloud sync servic
 
 ```text
 src/
-  App.tsx
+  main.tsx
   components/
     ai-bridge/
     analytics/
+    app-shell/
     balancer/
-    dashboard/
     food/
     history/
+    log/
+    nutrition/
     planner/
     pwa/
     settings/
+    today/
+    train/
     workout/
   db/
   hooks/
+  i18n/
+  routes/
   services/
   schemas/
   types/

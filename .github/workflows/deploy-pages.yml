@@ -47,6 +47,13 @@ jobs:
       - name: Build
         run: pnpm run build
 
+      - name: Check start size
+        run: pnpm run size
+
+      # GitHub Pages serves 404.html for unknown paths, so /train also opens on a first visit.
+      - name: Add fallback for direct links
+        run: cp dist/index.html dist/404.html
+
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:

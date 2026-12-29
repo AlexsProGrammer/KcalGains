@@ -4,14 +4,20 @@ import { Floating } from '@/components/app-shell/FloatingArea'
 import { Button } from '@/components/ui/button'
 import { IosInstallInstructionsModal } from '@/components/pwa/IosInstallInstructionsModal'
 import { usePWAInstall } from '@/hooks/usePWAInstall'
+import { dismissInstallBanner, isInstallBannerSnoozed } from '@/services/installBanner'
 import { useT } from '@/i18n'
 
 export function InstallBanner() {
-  const { isInstallable, isInstalled, platform, promptInstall } = usePWAInstall()
-  const [dismissed, setDismissed] = useState(false)
+  const { canInstall, platform, promptInstall } = usePWAInstall()
+  const [dismissed, setDismissed] = useState(() => isInstallBannerSnoozed())
   const [iosOpen, setIosOpen] = useState(false)
   const { t } = useT()
-  if (isInstalled || dismissed || (platform === 'desktop' && !isInstallable)) return null
+  if (!canInstall || dismissed) return null
+
+  function dismiss() {
+    dismissInstallBanner()
+    setDismissed(true)
+  }
 
   return (
     <>
@@ -22,7 +28,7 @@ export function InstallBanner() {
           <Button type="button" size="sm" onClick={() => (platform === 'ios' ? setIosOpen(true) : void promptInstall())}>
             <Download className="h-4 w-4" aria-hidden="true" />{t.common.install}
           </Button>
-          <Button type="button" variant="ghost" size="icon" onClick={() => setDismissed(true)} aria-label={t.common.dismiss}>
+          <Button type="button" variant="ghost" size="icon" onClick={dismiss} aria-label={t.common.dismiss}>
             <X className="h-4 w-4" aria-hidden="true" />
           </Button>
         </div>

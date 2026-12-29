@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.7.16 – 2026-12-29
+
+### Changed
+- The app starts faster: the first download is about 245 kB instead of 576 kB (compressed). Other pages, charts, the barcode reader, planner, balancer, AI tools and German load when needed, and all of them still work offline.
+- The page change animation is simpler. The new page appears without waiting for the old one to fade out.
+- The install banner shows only when installing is possible (on iPhone and iPad only in Safari) and only after the setup wizard. Closing it hides it for 30 days, closing it a second time for good.
+
+### Added
+- "Install app" under More > About.
+- A page that cannot be loaded offers "Reload".
+
+### Fixed
+- Opening an address such as `/train` directly no longer shows a 404 on GitHub Pages.
+- A version tag no longer starts the Android build, which could only fail. It is started by hand until a Capacitor project exists.
+
+### Removed
+- Unused code and the animation library.
+
 ## 0.7.15 – 2026-12-29
 
 ### Changed

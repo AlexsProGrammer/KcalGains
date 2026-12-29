@@ -1,12 +1,12 @@
-import { useMemo } from 'react'
-import { de } from '@/i18n/de'
-import { en, type Dictionary } from '@/i18n/en'
+import { useEffect, useMemo, useSyncExternalStore } from 'react'
+import { getDictionary, loadDictionary, subscribeToDictionaries } from '@/i18n/dictionaries'
+import type { Dictionary } from '@/i18n/en'
 import { LocaleSchema } from '@/schemas/settings.schema'
 import { useSettings } from '@/hooks/useSettings'
 import type { Locale } from '@/types'
 import { createFormatters, pluralOf, type PluralForms } from '@/utils/format'
 
-export const dictionaries: Record<Locale, Dictionary> = { en, de }
+export { getDictionary, loadDictionary }
 export type { Dictionary }
 export type TranslationKey = keyof Dictionary
 
@@ -22,7 +22,10 @@ type TranslateFn = {
 export function useT() {
   const { settings } = useSettings()
   const locale = settings.locale
-  const dictionary = dictionaries[locale] ?? dictionaries.en
+  const dictionary = useSyncExternalStore(subscribeToDictionaries, () => getDictionary(locale), () => getDictionary(locale))
+  useEffect(() => {
+    void loadDictionary(locale).catch((error: unknown) => console.error('Failed to load the language.', error))
+  }, [locale])
   const format = useMemo(() => createFormatters(locale), [locale])
 
   const translate = Object.assign(

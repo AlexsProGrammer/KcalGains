@@ -1,8 +1,8 @@
 /**
  * One place that turns stored values such as `lose-fat` or `offseason` into texts.
  */
-import { de } from '@/i18n/de'
-import { en, type Dictionary } from '@/i18n/en'
+import type { Dictionary } from '@/i18n/en'
+import { presetTexts } from '@/i18n/shared'
 import type { MicronutrientKey } from '@/services/micronutrientTargetService'
 import type { TrainingPreset } from '@/services/sportsPeriodizationService'
 
@@ -78,6 +78,6 @@ type PresetField = 'label' | 'description' | 'notes'
 export function presetText(t: Dictionary, preset: { id: string } & Partial<Pick<TrainingPreset, PresetField>>, field: PresetField = 'label'): string {
   const value = preset[field] ?? ''
   const id = preset.id as keyof Dictionary['presets']
-  if (!Object.prototype.hasOwnProperty.call(en.presets, id)) return value
-  return value === en.presets[id][field] || value === de.presets[id][field] ? t.presets[id][field] : value
+  if (!Object.prototype.hasOwnProperty.call(presetTexts.en, id)) return value
+  return value === presetTexts.en[id][field] || value === presetTexts.de[id][field] ? t.presets[id][field] : value
 }

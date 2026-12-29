@@ -1,33 +1,25 @@
-import { useEffect, useState } from 'react'
-import { initializePWAInstall, isNativeInstallPromptAvailable, promptNativeInstall } from '@/services/pwaService'
-import { getPlatform, isStandalone, type Platform } from '@/utils/platformDetect'
+import { useEffect, useState, useSyncExternalStore } from 'react'
+import { isNativeInstallPromptAvailable, promptNativeInstall, subscribeToInstallPrompt } from '@/services/pwaService'
+import { getPlatform, isIosSafari, isStandalone, type Platform } from '@/utils/platformDetect'
 
 export function usePWAInstall() {
-  const [isInstallable, setIsInstallable] = useState(false)
+  const isInstallable = useSyncExternalStore(subscribeToInstallPrompt, isNativeInstallPromptAvailable, () => false)
   const [isInstalled, setIsInstalled] = useState(isStandalone)
   const [platform] = useState<Platform>(getPlatform)
 
   useEffect(() => {
-    const cleanup = initializePWAInstall()
-    const updateInstallState = () => {
-      setIsInstallable(isNativeInstallPromptAvailable())
-      setIsInstalled(isStandalone())
-    }
-    updateInstallState()
-    window.addEventListener('beforeinstallprompt', updateInstallState)
-    window.addEventListener('appinstalled', updateInstallState)
-    return () => {
-      cleanup()
-      window.removeEventListener('beforeinstallprompt', updateInstallState)
-      window.removeEventListener('appinstalled', updateInstallState)
-    }
+    const onInstalled = () => setIsInstalled(true)
+    window.addEventListener('appinstalled', onInstalled)
+    return () => window.removeEventListener('appinstalled', onInstalled)
   }, [])
 
   async function promptInstall(): Promise<void> {
     await promptNativeInstall()
-    setIsInstallable(false)
     setIsInstalled(isStandalone())
   }
 
-  return { isInstallable, isInstalled, platform, promptInstall }
+  /** iOS has no install prompt; only Safari can add the app to the home screen. */
+  const canInstall = !isInstalled && (platform === 'ios' ? isIosSafari() : isInstallable)
+
+  return { canInstall, isInstalled, platform, promptInstall }
 }

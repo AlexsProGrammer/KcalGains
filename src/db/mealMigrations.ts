@@ -1,8 +1,7 @@
 import type { Transaction } from 'dexie'
 import { mergeFoodNotice } from '@/db/foodDataRepair'
 import { rewrite } from '@/db/targetMigrations'
-import { de } from '@/i18n/de'
-import { en } from '@/i18n/en'
+import { mealRepairNames } from '@/i18n/shared'
 import { DEFAULT_APP_SETTINGS, SETTINGS_SINGLETON_ID } from '@/schemas/settings.schema'
 import { itemMicros, ITEM_MACROS, quickItem, round, sumItemMicros, sumItems, type ItemMacros } from '@/services/mealItems'
 import type { Food, Locale, MealItem } from '@/types'
@@ -22,7 +21,7 @@ const TOTAL_FIELDS = { calories: 'totalCalories', protein: 'totalProtein', carbs
  */
 export function repairMeal(meal: unknown, foods: Map<string, Food>, locale: Locale): unknown {
   if (!isObject(meal) || (meal.items !== undefined && !Array.isArray(meal.items))) return meal
-  const texts = (locale === 'de' ? de : en).log
+  const texts = mealRepairNames[locale === 'de' ? 'de' : 'en']
   const stored: unknown[] = meal.items ?? []
   let changed = meal.items === undefined
 

@@ -67,3 +67,13 @@ export async function setLocale(page: Page, locale: 'en' | 'de'): Promise<void> 
     }
   }), locale)
 }
+
+export const ROUTES = ['/today', '/nutrition', '/train', '/train/plans', '/progress', '/more/profile', '/more/data', '/more/ai', '/more/about', '/onboarding']
+
+export async function expectLoaded(page: Page, route: string) {
+  await page.goto(route)
+  await expect(page.getByTestId('page-skeleton')).toHaveCount(0)
+  // The page itself, or the wizard, which is a dialog above it.
+  await expect(page.locator('[data-testid="page"] > *, [role="dialog"]').first()).toBeVisible()
+  await expect(page.getByRole('alert').filter({ hasText: 'could not be loaded' })).toHaveCount(0)
+}

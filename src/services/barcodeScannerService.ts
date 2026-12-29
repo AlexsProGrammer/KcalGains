@@ -1,4 +1,4 @@
-import { BrowserMultiFormatReader, type IScannerControls } from '@zxing/browser'
+import type { IScannerControls } from '@zxing/browser'
 import { getFoodByBarcode } from '@/db/foodRepository'
 import { fetchProductByBarcode, type ProductLookup } from '@/services/openFoodFactsService'
 
@@ -50,6 +50,8 @@ export async function startBarcodeScanner(
 ): Promise<BarcodeScannerControls> {
   await requestCameraPermission()
 
+  // The decoder is large, so it is only loaded when the camera is used.
+  const { BrowserMultiFormatReader } = await import('@zxing/browser')
   const reader = new BrowserMultiFormatReader()
   let scannerControls: IScannerControls | undefined
   let hasReportedResult = false

@@ -1,10 +1,12 @@
 import { version } from '../../../package.json'
-import { AlertTriangle, Database, Dumbbell, FileLock2, Palette, ShieldCheck, Sparkles, Target, Wand2, Wrench } from 'lucide-react'
+import { AlertTriangle, Database, Download, Dumbbell, FileLock2, Palette, ShieldCheck, Sparkles, Target, Wand2, Wrench } from 'lucide-react'
 import { NavLink, useLocation } from 'react-router-dom'
 import { Github } from 'lucide-react'
 import { BackupManager } from '@/components/BackupManager'
+import { LazyBoundary } from '@/components/app-shell/LazyBoundary'
+import { IosInstallInstructionsModal } from '@/components/pwa/IosInstallInstructionsModal'
+import { usePWAInstall } from '@/hooks/usePWAInstall'
 import { StorageStatus } from '@/components/StorageStatus'
-import { AiBridgeContainer } from '@/components/ai-bridge/AiBridgeContainer'
 import { AppearanceSettings } from '@/components/settings/AppearanceSettings'
 import { ModuleSettingsPanel } from '@/components/settings/ModuleSettingsPanel'
 import { ProfileGoalForm } from '@/components/settings/ProfileGoalForm'
@@ -18,6 +20,8 @@ import { clsx } from 'clsx'
 import { lazy, useState } from 'react'
 import { TextInput, Field } from '@/components/ui/field'
 import { exportDatabaseToJson } from '@/services/backupService'
+
+const AiBridgeContainer = lazy(() => import('@/components/ai-bridge/AiBridgeContainer').then((module) => ({ default: module.AiBridgeContainer })))
 
 // Development builds only: the import disappears from the production bundle.
 const DeveloperPanel = import.meta.env.DEV ? lazy(() => import('@/components/more/DeveloperPanel')) : null
@@ -33,6 +37,26 @@ const navItems = [
   { to: '/more/danger', label: 'danger', icon: AlertTriangle },
   ...(import.meta.env.DEV ? [{ to: '/more/developer', label: 'developer', icon: Wrench } as const] : []),
 ] as const
+
+function InstallEntry() {
+  const { t } = useT()
+  const { canInstall, isInstalled, platform, promptInstall } = usePWAInstall()
+  const [iosOpen, setIosOpen] = useState(false)
+  if (isInstalled) return null
+
+  return (
+    <div className="space-y-2">
+      {canInstall ? (
+        <Button type="button" onClick={() => (platform === 'ios' ? setIosOpen(true) : void promptInstall())}>
+          <Download className="h-4 w-4" aria-hidden="true" />{t.more.installApp}
+        </Button>
+      ) : (
+        <p>{platform === 'ios' ? t.more.installUseSafari : t.more.installUseMenu}</p>
+      )}
+      <IosInstallInstructionsModal open={iosOpen} onClose={() => setIosOpen(false)} />
+    </div>
+  )
+}
 
 function AboutCard() {
   const { t } = useT()
@@ -71,6 +95,7 @@ function AboutCard() {
             <strong className="text-ink-hi">IndexedDB</strong>
           </div>
         </div>
+        <InstallEntry />
         <Button type="button" variant="secondary" onClick={() => window.location.assign('/today')}>
           {t.more.backToToday}
         </Button>
@@ -183,7 +208,7 @@ export function MorePage() {
       </div>
     ),
     danger: <DangerZone />,
-    ai: <AiBridgeContainer />,
+    ai: <LazyBoundary><AiBridgeContainer /></LazyBoundary>,
     about: <AboutCard />,
     ...(DeveloperPanel ? { developer: <DeveloperPanel /> } : {}),
   }

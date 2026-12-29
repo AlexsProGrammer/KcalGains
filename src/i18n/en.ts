@@ -1,3 +1,4 @@
+import { mealRepairNames, presetTexts } from '@/i18n/shared'
 /** The shape of a language: every key of the English texts, with any text. */
 export type Dictionary = Texts<typeof en>
 type Texts<T> = { readonly [K in keyof T]: T[K] extends string ? string : Texts<T[K]> }
@@ -229,8 +230,8 @@ export const en = {
     scan: 'Scan',
     searchOnline: 'Search Open Food Facts',
     online: 'Open Food Facts',
-    quickEntry: 'Quick entry',
-    otherEntry: 'Other',
+    quickEntry: mealRepairNames.en.quickEntry,
+    otherEntry: mealRepairNames.en.otherEntry,
     quickName: 'Name',
     quickCalories: 'Calories (kcal)',
     optionalMacro: '{macro} (g, optional)',
@@ -238,7 +239,7 @@ export const en = {
     quickCaloriesError: 'Enter the calories (0 is allowed).',
     numberError: 'Enter 0 or more.',
     addEntry: 'Add entry',
-    deletedFood: 'Deleted food',
+    deletedFood: mealRepairNames.en.deletedFood,
     total: 'Total',
     details: 'Details',
     emptyMeal: 'Add at least one food or quick entry.',
@@ -692,6 +693,9 @@ export const en = {
     danger: 'Danger',
     developer: 'Developer',
     aboutTitle: 'About KcalGains',
+    installApp: 'Install app',
+    installUseSafari: 'To install the app, open this page in Safari.',
+    installUseMenu: 'To install the app, use “Install” or “Add to Home screen” in your browser menu, if it is offered.',
     aboutBody: 'A local-first fitness and nutrition workspace built for daily tracking, macro planning, and offline reliability.',
     author: "Author",
     license: 'License',
@@ -1150,33 +1154,7 @@ export const en = {
     vitaminB12Mcg: 'Vitamin B12',
     vitaminCMg: 'Vitamin C',
   },
-  presets: {
-    strength: {
-      label: 'Gym',
-      description: 'Strength training day',
-      notes: 'Protein and glycogen support for lifting.',
-    },
-    mma: {
-      label: 'MMA',
-      description: 'Combat training day',
-      notes: 'Higher glycogen and electrolyte support.',
-    },
-    cardio: {
-      label: 'Cardio',
-      description: 'Conditioning session',
-      notes: 'Cardio-focused fuel and hydration.',
-    },
-    hypertrophy: {
-      label: 'Hypertrophy',
-      description: 'Muscle-building day',
-      notes: 'Extra volume and recovery support.',
-    },
-    rest: {
-      label: 'Rest',
-      description: 'Recovery day',
-      notes: 'Recovery and maintenance baseline.',
-    },
-  },
+  presets: presetTexts.en,
   allergen: {
     gluten: 'Gluten',
     lactose: 'Milk / lactose',
@@ -1190,8 +1168,9 @@ export const en = {
     fructose: 'Fructose',
   },
   app: {
+    reload: 'Reload',
+    reloadToContinue: 'Reload to continue. If you are offline, connect once after an update.',
     somethingWentWrong: 'Something went wrong',
     pageCouldNotLoad: 'This page could not be loaded',
-    tryAgain: 'Try going back or refreshing the page.',
   },
 } as const

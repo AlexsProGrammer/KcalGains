@@ -1,16 +1,16 @@
 import { getLabels, labelOf, presetText } from '@/i18n/labels'
 import { useEffect, useMemo, useState } from 'react'
-import { AnimatePresence, motion } from 'framer-motion'
 import { Home, UtensilsCrossed, Dumbbell, TrendingUp, MoreHorizontal, Plus } from 'lucide-react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { FoodDataNotice } from '@/components/food/FoodDataNotice'
-import { OnboardingPage } from '@/components/onboarding/OnboardingPage'
+import { LazyBoundary } from '@/components/app-shell/LazyBoundary'
 import { clsx } from 'clsx'
 import { FloatingContext } from '@/components/app-shell/FloatingArea'
 import { QuickActionSheet } from '@/components/app-shell/QuickActionSheet'
 import { SelectedDayProvider } from '@/components/app-shell/SelectedDay'
 import { StorageWarning } from '@/components/app-shell/StorageWarning'
+import { OnboardingPage } from '@/components/onboarding/LazyOnboardingPage'
 import { LogActionsProvider } from '@/components/log/LogActions'
 import { useDialogOpen } from '@/components/ui/dialog'
 import { Toaster } from '@/components/ui/toast'
@@ -18,7 +18,6 @@ import { useInputFocused } from '@/hooks/useInputFocused'
 import { InstallBanner } from '@/components/pwa/InstallBanner'
 import { OfflineIndicator } from '@/components/pwa/OfflineIndicator'
 import { ReloadPrompt } from '@/components/pwa/ReloadPrompt'
-import { useReducedMotion } from '@/hooks/useReducedMotion'
 import { useSettings } from '@/hooks/useSettings'
 import { useStoragePersistence } from '@/hooks/useStoragePersistence'
 import { useT } from '@/i18n'
@@ -55,7 +54,6 @@ export function AppShell() {
   const dialogOpen = useDialogOpen()
   const inputFocused = useInputFocused()
   const { t } = useT()
-  const reduceMotion = useReducedMotion()
   const today = useToday()
   const todayTrainingContext = useDayContext(today)?.context
   const trainingModeLabel = useMemo(() => {
@@ -170,18 +168,10 @@ export function AppShell() {
 
               <FoodDataNotice />
 
-              <AnimatePresence mode="wait">
-                <motion.div
-                  key={location.pathname}
-                  initial={reduceMotion ? { opacity: 1, y: 0 } : { opacity: 0, y: 12 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={reduceMotion ? { opacity: 1, y: 0 } : { opacity: 0, y: -8 }}
-                  transition={{ duration: reduceMotion ? 0 : 0.2, ease: 'easeOut' }}
-                  className="min-h-[calc(100vh-8rem)] min-w-0"
-                >
-                  <Outlet />
-                </motion.div>
-              </AnimatePresence>
+              {/* A new key per page restarts the fade; reduced motion is handled in the CSS. */}
+              <div key={location.pathname} data-testid="page" className="min-h-[calc(100vh-8rem)] min-w-0 animate-page-in">
+                <Outlet />
+              </div>
             </main>
           </div>
         </div>
@@ -229,11 +219,11 @@ export function AppShell() {
         ) : null}
       </div>
 
-      {shouldShowOnboarding ? <OnboardingPage modalMode /> : null}
+      {shouldShowOnboarding ? <LazyBoundary fallback={null}><OnboardingPage modalMode /></LazyBoundary> : null}
 
       <QuickActionSheet open={quickActionOpen} onClose={() => setQuickActionOpen(false)} />
       <ReloadPrompt />
-      <InstallBanner />
+      {onboardingHandled && !location.pathname.startsWith('/onboarding') ? <InstallBanner /> : null}
       <OfflineIndicator />
     </div>
     </LogActionsProvider>

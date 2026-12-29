@@ -1,5 +1,5 @@
 import { showToast } from '@/components/ui/toastStore'
-import { dictionaries, getLocale } from '@/i18n'
+import { getDictionary, getLocale } from '@/i18n'
 import { pluralOf } from '@/utils/format'
 import { removeLogged, logItems, type Logged, type MealType } from '@/services/mealService'
 import { UNDO_DURATION_MS } from '@/services/deleteWithUndo'
@@ -16,7 +16,7 @@ export function announceLogged(logged: Logged | Logged[]): void {
   if (list.length === 0) return
 
   const locale = getLocale()
-  const t = dictionaries[locale]
+  const t = getDictionary(locale)
   const { date, mealType } = list[0].meal
   const onToday = date === toDateKey()
   const template =
@@ -35,7 +35,7 @@ export function announceLogged(logged: Logged | Logged[]): void {
 
 export function announceSaveFailed(error: unknown): void {
   console.error('Failed to log.', error)
-  showToast(dictionaries[getLocale()].log.saveFailed)
+  showToast(getDictionary(getLocale()).log.saveFailed)
 }
 
 /** Says what happened either way; `undefined` when nothing was saved. */
